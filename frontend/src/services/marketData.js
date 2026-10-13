@@ -1,21 +1,22 @@
 /**
- * marketData.js — Live market data with automatic backend/direct fallback
+ * marketData.js — Live market data via Vercel Edge proxy → Yahoo Finance
  *
- * Strategy (in order):
- *   1. Try the backend proxy (/backend/market/*) — works when Render is up
- *   2. Fall back to Yahoo Finance v8 directly from the browser — always works
+ * Architecture:
+ *   Browser → /yf/* (Vercel rewrite) → query1.finance.yahoo.com
  *
- * This means data always loads even when the Render free-tier backend
- * is cold-starting, rate-limited, or being redeployed.
+ * No CORS issues — Vercel forwards the request server-side.
+ * No API key needed. Works from any browser.
+ * Falls back to backend proxy (/backend/market/*) if YF fails.
  */
 
+const YF      = '/yf/v8/finance/chart'           // Vercel edge proxy to Yahoo Finance
 const BACKEND = (import.meta.env.VITE_API_URL || '/backend') + '/market'
-const YF      = 'https://query1.finance.yahoo.com/v8/finance/chart'
 
-// ── Yahoo Finance symbol maps ─────────────────────────────────────────────
+// ── Yahoo Finance tickers for NSE indices ────────────────────────────────
 const INDEX_YF = {
   'NIFTY 50':                '^NSEI',
   'NIFTY BANK':              '^NSEBANK',
+  'INDIA VIX':               '^INDIAVIX',
   'NIFTY IT':                '^CNXIT',
   'NIFTY PHARMA':            '^CNXPHARMA',
   'NIFTY AUTO':              '^CNXAUTO',
@@ -25,11 +26,11 @@ const INDEX_YF = {
   'NIFTY FINANCIAL SERVICES':'^CNXFINANCE',
   'NIFTY MIDCAP 100':        '^CNXMIDCAP',
   'NIFTY SMALLCAP 100':      '^CNXSC',
-  'INDIA VIX':               '^INDIAVIX',
   'NIFTY NEXT 50':           '^NSMIDCP50',
   'SENSEX':                  '^BSESN',
 }
 
+// Top 50 NSE stocks
 const NIFTY50_YF = [
   'RELIANCE.NS','TCS.NS','HDFCBANK.NS','INFY.NS','ICICIBANK.NS',
   'SBIN.NS','BAJFINANCE.NS','BHARTIARTL.NS','KOTAKBANK.NS','WIPRO.NS',
@@ -43,26 +44,10 @@ const NIFTY50_YF = [
   'RECLTD.NS','PFC.NS','HINDALCO.NS','JSWSTEEL.NS','BAJAJFINSV.NS',
 ]
 
-// ── Helpers ──────────────────────────────────────────────────────────────
-async function backendGet(endpoint) {
-  const r = await fetch(`${BACKEND}/${endpoint}`, {
-    signal: AbortSignal.timeout(8000),
-  })
-  if (!r.ok) throw new Error(`Backend ${endpoint} returned ${r.status}`)
-  const data = await r.json()
-  // Treat backend error responses as failures so we fall back to YF
-  if (data?.success === false || data?.error) throw new Error(data.message || data.error)
-  return data
-}
-
+// ── Core fetch: one ticker via Vercel→YF proxy ───────────────────────────
 async function yfQuote(yfSymbol) {
-  const r = await fetch(
-    `${YF}/${encodeURIComponent(yfSymbol)}?interval=1d&range=1d`,
-    {
-      signal: AbortSignal.timeout(8000),
-      headers: { 'Accept': 'application/json' },
-    }
-  )
+  const url = `${YF}/${encodeURIComponent(yfSymbol)}?interval=1d&range=1d`
+  const r = await fetch(url, { signal: AbortSignal.timeout(10000) })
   if (!r.ok) throw new Error(`YF ${yfSymbol} ${r.status}`)
   const d    = await r.json()
   const meta = d?.chart?.result?.[0]?.meta
@@ -88,8 +73,8 @@ async function yfQuote(yfSymbol) {
   }
 }
 
-// Fetch multiple YF symbols with a small concurrency cap (avoids rate-limit)
-async function yfBatch(symbols, concurrency = 8) {
+// Batch fetch with concurrency cap to avoid rate-limits
+async function yfBatch(symbols, concurrency = 6) {
   const results = []
   for (let i = 0; i < symbols.length; i += concurrency) {
     const chunk = symbols.slice(i, i + concurrency)
@@ -99,35 +84,53 @@ async function yfBatch(symbols, concurrency = 8) {
     for (const s of settled) {
       if (s.status === 'fulfilled') results.push(s.value)
     }
+    // Small gap between batches to avoid 429
+    if (i + concurrency < symbols.length) {
+      await new Promise(r => setTimeout(r, 200))
+    }
   }
   return results
 }
 
-function shapeStock(raw) {
-  return {
-    symbol:    (raw.symbol ?? raw.sym ?? '').replace('.NS',''),
-    name:      (raw.symbol ?? raw.sym ?? '').replace('.NS',''),
-    price:     raw.ltp   ?? raw.price     ?? 0,
-    change:    raw.change ?? 0,
-    changePct: raw.net_price ?? raw.perChange ?? raw.changePct ?? 0,
-    open:      raw.open_price ?? raw.open  ?? 0,
-    high:      raw.high_price ?? raw.high  ?? 0,
-    low:       raw.low_price  ?? raw.low   ?? 0,
-    prevClose: raw.prev_price ?? raw.prevClose ?? 0,
-    volume:    raw.trade_quantity ?? raw.volume ?? 0,
-    updatedAt: Date.now(),
-  }
+// Try backend first, fall back to YF proxy
+async function backendOrYF(endpoint, yfFallback) {
+  try {
+    const r = await fetch(`${BACKEND}/${endpoint}`, { signal: AbortSignal.timeout(5000) })
+    if (r.ok) {
+      const d = await r.json()
+      if (!d?.error && d?.success !== false) return d
+    }
+  } catch (_) {}
+  return yfFallback()
 }
 
 // ── Public API ────────────────────────────────────────────────────────────
 
-/** All NSE indices map keyed by index name */
+/** All NSE indices keyed by name */
 export async function fetchNSEIndices() {
-  // Try backend first
-  try {
-    const data = await backendGet('indices')
+  return backendOrYF('indices', async () => {
+    const entries = Object.entries(INDEX_YF)
+    const settled = await Promise.allSettled(
+      entries.map(([name, yfSym]) =>
+        yfQuote(yfSym).then(q => ({ name, ...q }))
+      )
+    )
     const map = {}
-    for (const x of (data.data || [])) {
+    for (const s of settled) {
+      if (s.status !== 'fulfilled') continue
+      const { name, ...q } = s.value
+      const KEY = name.toUpperCase()
+      map[KEY] = { symbol: KEY, name, ...q }
+    }
+    return map   // return the map directly, not wrapped
+  }).then(data => {
+    // If we got backend data, parse it into the map shape
+    if (data && typeof data === 'object' && !Array.isArray(data) && !data.data) {
+      return data  // already a map (from YF fallback)
+    }
+    // Backend shape: { data: [...] }
+    const map = {}
+    for (const x of (data?.data || [])) {
       const key = x.index?.toUpperCase()
       if (!key) continue
       map[key] = {
@@ -144,88 +147,99 @@ export async function fetchNSEIndices() {
         updatedAt: Date.now(),
       }
     }
-    if (Object.keys(map).length > 0) return map
-  } catch (_) { /* fall through to Yahoo Finance */ }
-
-  // Direct Yahoo Finance fallback
-  const map = {}
-  const entries = Object.entries(INDEX_YF)
-  const settled = await Promise.allSettled(
-    entries.map(([name, yfSym]) =>
-      yfQuote(yfSym).then(q => ({ name, ...q }))
+    return Object.keys(map).length > 0 ? map : (data.success === false ? (() => { throw new Error('backend 500') })() : map)
+  }).catch(async () => {
+    // Pure YF fallback if everything above threw
+    const entries = Object.entries(INDEX_YF)
+    const settled = await Promise.allSettled(
+      entries.map(([name, yfSym]) =>
+        yfQuote(yfSym).then(q => ({ name, ...q }))
+      )
     )
-  )
-  for (const s of settled) {
-    if (s.status !== 'fulfilled') continue
-    const { name, ...q } = s.value
-    const KEY = name.toUpperCase()
-    map[KEY] = { symbol: KEY, name, ...q }
-  }
-  return map
+    const map = {}
+    for (const s of settled) {
+      if (s.status !== 'fulfilled') continue
+      const { name, ...q } = s.value
+      const KEY = name.toUpperCase()
+      map[KEY] = { symbol: KEY, name, ...q }
+    }
+    return map
+  })
 }
 
 /** Top gainers */
 export async function fetchGainers() {
   try {
-    const data  = await backendGet('gainers')
-    const items = data.NIFTY?.data || data.data || []
-    if (items.length > 0) return items.map(shapeStock).slice(0, 15)
-  } catch (_) {}
-
-  // Yahoo Finance fallback: fetch all NIFTY50, sort by changePct desc
-  try {
-    const quotes = await yfBatch(NIFTY50_YF)
-    return quotes
-      .sort((a, b) => b.changePct - a.changePct)
-      .slice(0, 15)
-      .map(q => ({ ...q, symbol: q.sym.replace('.NS',''), name: q.sym.replace('.NS','') }))
-  } catch { return [] }
+    const r = await fetch(`${BACKEND}/gainers`, { signal: AbortSignal.timeout(5000) })
+    if (r.ok) {
+      const data = await r.json()
+      const items = data.NIFTY?.data || data.data || []
+      if (items.length > 0) return items.map(s => ({
+        symbol: (s.symbol||'').replace('.NS',''), name: (s.symbol||'').replace('.NS',''),
+        price: s.ltp??0, change: 0,
+        changePct: s.net_price??s.perChange??0,
+        open: s.open_price??0, high: s.high_price??0,
+        low: s.low_price??0, prevClose: s.prev_price??0,
+        volume: s.trade_quantity??0, updatedAt: Date.now(),
+      })).slice(0,15)
+    }
+  } catch(_) {}
+  // YF fallback
+  const quotes = await yfBatch(NIFTY50_YF.slice(0, 30))
+  return quotes
+    .sort((a,b) => b.changePct - a.changePct)
+    .slice(0,15)
+    .map(q => ({ ...q, symbol: q.sym.replace('.NS',''), name: q.sym.replace('.NS','') }))
 }
 
 /** Top losers */
 export async function fetchLosers() {
   try {
-    const data  = await backendGet('losers')
-    const items = data.NIFTY?.data || data.data || []
-    if (items.length > 0) return items.map(shapeStock).slice(0, 15)
-  } catch (_) {}
-
-  try {
-    const quotes = await yfBatch(NIFTY50_YF)
-    return quotes
-      .sort((a, b) => a.changePct - b.changePct)
-      .slice(0, 15)
-      .map(q => ({ ...q, symbol: q.sym.replace('.NS',''), name: q.sym.replace('.NS','') }))
-  } catch { return [] }
+    const r = await fetch(`${BACKEND}/losers`, { signal: AbortSignal.timeout(5000) })
+    if (r.ok) {
+      const data = await r.json()
+      const items = data.NIFTY?.data || data.data || []
+      if (items.length > 0) return items.map(s => ({
+        symbol: (s.symbol||'').replace('.NS',''), name: (s.symbol||'').replace('.NS',''),
+        price: s.ltp??0, change: 0,
+        changePct: s.net_price??s.perChange??0,
+        open: s.open_price??0, high: s.high_price??0,
+        low: s.low_price??0, prevClose: s.prev_price??0,
+        volume: s.trade_quantity??0, updatedAt: Date.now(),
+      })).slice(0,15)
+    }
+  } catch(_) {}
+  const quotes = await yfBatch(NIFTY50_YF.slice(0, 30))
+  return quotes
+    .sort((a,b) => a.changePct - b.changePct)
+    .slice(0,15)
+    .map(q => ({ ...q, symbol: q.sym.replace('.NS',''), name: q.sym.replace('.NS','') }))
 }
 
-/** Most active by volume */
+/** Most active */
 export async function fetchMostActive() {
   try {
-    const data  = await backendGet('mostactive')
-    const items = data.NIFTY?.data || data.data || []
-    if (items.length > 0) return items.map(s => ({
-      symbol:    (s.symbol || '').replace('.NS',''),
-      price:     s.ltp ?? 0,
-      changePct: s.net_price ?? s.perChange ?? 0,
-      volume:    s.trade_quantity ?? 0,
-      updatedAt: Date.now(),
-    })).slice(0, 20)
-  } catch (_) {}
-
-  try {
-    const quotes = await yfBatch(NIFTY50_YF)
-    return quotes
-      .sort((a, b) => b.volume - a.volume)
-      .slice(0, 20)
-      .map(q => ({
-        symbol: q.sym.replace('.NS',''), price: q.price,
-        changePct: q.changePct, volume: q.volume, updatedAt: Date.now(),
-      }))
-  } catch { return [] }
+    const r = await fetch(`${BACKEND}/mostactive`, { signal: AbortSignal.timeout(5000) })
+    if (r.ok) {
+      const data = await r.json()
+      const items = data.NIFTY?.data || data.data || []
+      if (items.length > 0) return items.map(s => ({
+        symbol: (s.symbol||'').replace('.NS',''),
+        price: s.ltp??0,
+        changePct: s.net_price??s.perChange??0,
+        volume: s.trade_quantity??0,
+        updatedAt: Date.now(),
+      })).slice(0,20)
+    }
+  } catch(_) {}
+  const quotes = await yfBatch(NIFTY50_YF.slice(0, 30))
+  return quotes
+    .sort((a,b) => b.volume - a.volume)
+    .slice(0,20)
+    .map(q => ({ symbol: q.sym.replace('.NS',''), price: q.price, changePct: q.changePct, volume: q.volume, updatedAt: Date.now() }))
 }
 
-/** Stock price map from gainers + losers + mostactive */
+/** Stock price map for ticker/watchlist */
 export async function fetchNifty50() {
   const [g, l, m] = await Promise.allSettled([
     fetchGainers(), fetchLosers(), fetchMostActive(),
@@ -237,14 +251,14 @@ export async function fetchNifty50() {
   ]
   const map = {}
   for (const s of all) {
-    const sym = (s.symbol || '').replace('.NS','')
+    const sym = (s.symbol||'').replace('.NS','')
     if (!sym || map[sym]) continue
     map[sym] = { ...s, symbol: sym }
   }
   return map
 }
 
-// ── Mutual Funds (always direct — no backend needed) ─────────────────────
+// ── Mutual Funds — direct call, no proxy needed ──────────────────────────
 const MF_BASE = 'https://api.mfapi.in/mf'
 
 export async function fetchMFList() {
@@ -273,6 +287,7 @@ export async function fetchMFNav(code) {
 export const INDEX_KEYS = {
   'NIFTY 50':                'NIFTY 50',
   'NIFTY BANK':              'BANK NIFTY',
+  'INDIA VIX':               'INDIA VIX',
   'NIFTY NEXT 50':           'NIFTY NEXT 50',
   'NIFTY MIDCAP 100':        'MIDCAP 100',
   'NIFTY IT':                'NIFTY IT',
@@ -282,7 +297,6 @@ export const INDEX_KEYS = {
   'NIFTY METAL':             'METAL',
   'NIFTY REALTY':            'REALTY',
   'NIFTY FINANCIAL SERVICES':'FIN SERVICES',
-  'INDIA VIX':               'INDIA VIX',
   'SENSEX':                  'SENSEX',
 }
 
