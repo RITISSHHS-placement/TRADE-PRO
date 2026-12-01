@@ -1,3 +1,4 @@
+# Redeploy trigger: 2025-07-15T00:00:00
 # render.yaml — Backend only (frontend is on Vercel)
 services:
   - type: web

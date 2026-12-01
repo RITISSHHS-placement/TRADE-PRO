@@ -93,15 +93,24 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Catch-all — NEVER expose internal exception details to clients.
-     * Log full detail server-side.
+     * Catch-all for Exception — NEVER expose internal exception details to clients.
+     * Log full detail server-side only.
      */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleGenericException(Exception ex) {
-        // Log with full stack trace server-side only
         log.error("Unhandled exception: {}", ex.getMessage(), ex);
-        ex.printStackTrace();
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-            .body(new ApiResponse<>(false, "Internal server error: " + ex.getMessage(), null));
+            .body(new ApiResponse<>(false, "An unexpected error occurred", null));
+    }
+
+    /**
+     * Catch-all for Error and other Throwables (e.g. classloading, wiring errors)
+     * that escape the Exception hierarchy. Returns 500 with a safe message.
+     */
+    @ExceptionHandler(Throwable.class)
+    public ResponseEntity<ApiResponse<Void>> handleThrowable(Throwable ex) {
+        log.error("Unhandled throwable: {}", ex.getMessage(), ex);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+            .body(new ApiResponse<>(false, "An unexpected error occurred", null));
     }
 }
