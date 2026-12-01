@@ -11,6 +11,7 @@ import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.web.bind.annotation.*;
 import java.time.Duration;
 
@@ -269,7 +270,12 @@ public class AuthController {
             }
             
             String otp = otpService.generateOtp();
-            otpService.storeOtp(request.getEmail(), otp);
+            try {
+                otpService.storeOtp(request.getEmail(), otp);
+            } catch (DataIntegrityViolationException dive) {
+                return ResponseEntity.badRequest()
+                    .body(new ApiResponse<>(false, "Please wait before requesting another OTP", null));
+            }
             // Send email async (non-blocking) — failures logged but don't block the response
             try {
                 otpService.sendOtpEmail(request.getEmail(), otp);
@@ -357,7 +363,12 @@ public class AuthController {
             }
 
             String otp = otpService.generateOtp();
-            otpService.storeOtp(request.getEmail(), otp);
+            try {
+                otpService.storeOtp(request.getEmail(), otp);
+            } catch (DataIntegrityViolationException dive) {
+                return ResponseEntity.badRequest()
+                    .body(new ApiResponse<>(false, "Please wait before requesting another OTP", null));
+            }
             try {
                 otpService.sendOtpEmail(request.getEmail(), otp);
             } catch (Exception mailEx) {
