@@ -24,7 +24,7 @@ import java.time.Duration;
  * 5. No sensitive data logged
  */
 @RestController
-@RequestMapping({"/auth", "/api/auth"})   // /api/auth alias aligns dev proxy (/backend → /api)
+@RequestMapping("/auth")
 public class AuthController {
 
     private final AuthService authService;
