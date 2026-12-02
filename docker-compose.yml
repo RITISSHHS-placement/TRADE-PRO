@@ -99,10 +99,15 @@ services:
       dockerfile: Dockerfile
       args:
         # Empty string → api.js falls back to '/backend' (relative path)
-        # Nginx then proxy_pass that to http://backend:8080/api/
+        # Nginx then proxies /backend/* to the local backend container.
         VITE_API_URL: ""
     container_name: tradepro-frontend
     restart: unless-stopped
+    environment:
+      # In-network backend hostname for the nginx envsubst template
+      # (Render overrides this with its public backend URL automatically
+      #  via the Dockerfile ENV default).
+      BACKEND_UPSTREAM: http://tradepro-backend:8080
     ports:
       - "4173:80"     # TradePro frontend — unique port (http://localhost:4173)
     depends_on:

@@ -1,0 +1,84 @@
+server {
+    listen 80;
+    server_name _;
+
+    root  /usr/share/nginx/html;
+    index index.html;
+
+    # ── Compression ─────────────────────────────────────────────────────────
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_comp_level 6;
+    gzip_types
+        text/plain text/css text/xml text/javascript
+        application/json application/javascript application/xml+rss
+        image/svg+xml;
+
+    # ── Auth routing (mirrors vercel.json) ───────────────────────────────────
+    # login + register use the legacy /api/auth/* path (works on every build);
+    # all other auth traffic goes to /auth/* (the new primary mapping).
+
+    location = /backend/auth/login {
+        proxy_pass ${BACKEND_UPSTREAM}/api/auth/login;
+        proxy_http_version 1.1;
+        proxy_pass_header  Set-Cookie;
+        proxy_connect_timeout 90s;
+        proxy_read_timeout    90s;
+    }
+
+    location = /backend/auth/register {
+        proxy_pass ${BACKEND_UPSTREAM}/api/auth/register;
+        proxy_http_version 1.1;
+        proxy_pass_header  Set-Cookie;
+        proxy_connect_timeout 90s;
+        proxy_read_timeout    90s;
+    }
+
+    location /backend/auth/ {
+        rewrite ^/backend/(.*)$ /$1 break;
+        proxy_pass ${BACKEND_UPSTREAM};
+        proxy_http_version 1.1;
+        proxy_pass_header  Set-Cookie;
+        proxy_connect_timeout 90s;
+        proxy_read_timeout    90s;
+    }
+
+    # ── Health ────────────────────────────────────────────────────────────────
+    location = /backend/health {
+        proxy_pass ${BACKEND_UPSTREAM}/health;
+    }
+
+    # ── Everything else under /backend/ → backend /api/* ─────────────────────
+    # (trades, users, market, payments)
+    location /backend/ {
+        rewrite ^/backend/(.*)$ /api/$1 break;
+        proxy_pass ${BACKEND_UPSTREAM};
+        proxy_http_version 1.1;
+        proxy_pass_header  Set-Cookie;
+        proxy_connect_timeout 90s;
+        proxy_read_timeout    90s;
+    }
+
+    # ── /yf/* → Yahoo Finance (CORS-free market data proxy) ──────────────────
+    location /yf/ {
+        rewrite ^/yf/(.*)$ /$1 break;
+        proxy_pass https://query1.finance.yahoo.com;
+        proxy_ssl_server_name on;
+        proxy_set_header Accept application/json;
+        proxy_connect_timeout 15s;
+        proxy_read_timeout    15s;
+    }
+
+    # ── Static assets — long-term cache ──────────────────────────────────────
+    location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|webp|ttf|eot)$ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+        try_files $uri =404;
+    }
+
+    # ── SPA fallback — all other routes → index.html ─────────────────────────
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}
