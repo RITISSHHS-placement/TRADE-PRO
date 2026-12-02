@@ -116,9 +116,13 @@ export function useAutoLogout() {
 }
 
 // ---- useMarketData ----
-// Polls NSE India live data every 6 seconds via backend proxy.
-// Runs once on mount. Stable — no crashes on re-render.
-export function useMarketData({ intervalMs = 6000 } = {}) {
+// Live market data with rate-limit-friendly polling:
+//   - indices refresh every 60 s (backend has its own 6 s cache)
+//   - gainers/losers/mostactive load on mount and manual refresh
+//     (marketData.js caches the shared NIFTY50 batch for 60 s)
+// The previous 6 s poll fired ~100+ Yahoo requests per cycle and got the
+// data source rate-limited (429 Edge: Too Many Requests).
+export function useMarketData({ intervalMs = 60000 } = {}) {
   const dispatch    = useDispatch()
   const { indices, stocks, gainers, losers, loading, lastUpdated, error } =
     useSelector((s) => s.market)
@@ -141,7 +145,7 @@ export function useMarketData({ intervalMs = 6000 } = {}) {
     dispatch(loadGainers())
     dispatch(loadLosers())
 
-    // Poll every 6s
+    // Gentle poll — indices only (cheap, cached server-side)
     timerRef.current = setInterval(() => {
       dispatch(loadIndices())
       dispatch(loadNifty50())
