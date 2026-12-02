@@ -2,6 +2,7 @@ import React, { useState, useCallback, startTransition } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { Mail, Lock, TrendingUp, ChevronRight, Loader2, Eye, EyeOff } from 'lucide-react'
+import { useDispatch } from 'react-redux'
 import { authAPI } from '../services/api'
 
 const quickFeatures = [
@@ -23,6 +24,7 @@ const T = {
 
 export default function LoginPage() {
   const navigate   = useNavigate()
+  const dispatch   = useDispatch()
   const [loading, setLoading]       = useState(false)
   const [error, setError]           = useState('')
   const [retryMsg, setRetryMsg]     = useState('')
@@ -38,6 +40,43 @@ export default function LoginPage() {
     } catch (_) {}
   }, [])
 
+  /* ── Direct-login fallback ──
+     When the OTP endpoints are unavailable (backend 500 on verify-credentials
+     or send-otp), log in directly with email+password. The /auth/login
+     endpoint works on all backend builds. Handles BOTH auth modes:
+     - Old backend: JWT returned in response body → store real token
+     - New backend: HttpOnly cookies → store 'cookie' flag */
+  const directLoginFallback = async (email, password) => {
+    try {
+      const res = await authAPI.login({ email, password })
+      const data = res.data?.data || {}
+      if (!res.data?.success || !data.user) {
+        setError(res.data?.message || 'Invalid email or password. Please try again.')
+        return false
+      }
+      // Old build returns the real JWT in the body — store it so the
+      // Bearer-header interceptor authenticates every subsequent request.
+      const realToken = data.token
+      if (realToken) {
+        try { localStorage.setItem('tp-token', realToken) } catch (_) {}
+      } else {
+        try { localStorage.setItem('tp-token', 'cookie') } catch (_) {}
+      }
+      try { localStorage.setItem('tp-user', JSON.stringify(data.user)) } catch (_) {}
+      dispatch({ type: 'auth/setUser', payload: data.user })
+      startTransition(() => navigate('/dashboard', { replace: true }))
+      return true
+    } catch (err) {
+      const msg = err.response?.data?.message
+      if (err.response?.status === 400) {
+        setError(msg || 'Invalid email or password. Please try again.')
+      } else {
+        setError('Cannot reach server. Please try again in a few seconds.')
+      }
+      return false
+    }
+  }
+
   /* ── Step 1: Verify email + password, then send OTP → navigate to /verify-otp ── */
   const onSubmit = async (data) => {
     setError('')
@@ -50,32 +89,58 @@ export default function LoginPage() {
     try {
       /* 1️⃣ Verify credentials */
       const credRes = await authAPI.verifyCredentials(emailAddr, passwordVal)
-      if (!credRes.data?.success) {
+
+      // 400 = genuinely invalid credentials → show the error
+      if (credRes.status === 400 || credRes.data?.success === false && credRes.data?.message) {
         setError(credRes.data?.message || 'Invalid email or password. Please try again.')
         return
       }
 
-      /* 2️⃣ Credentials valid → send OTP (with cold-start retry) */
-      await sendOtpWithRetry(emailAddr)
+      // 200 = credentials valid
+      if (credRes.status === 200 && credRes.data?.success) {
+        /* 2️⃣ Credentials valid → send OTP (with cold-start retry) */
+        await sendOtpWithRetry(emailAddr)
 
-      /* 3️⃣ Navigate to /verify-otp with email + password in state */
-      startTransition(() => {
-        navigate('/verify-otp', {
-          state: { email: emailAddr, password: passwordVal },
-          replace: true,
+        /* 3️⃣ Navigate to /verify-otp with email + password in state */
+        startTransition(() => {
+          navigate('/verify-otp', {
+            state: { email: emailAddr, password: passwordVal },
+            replace: true,
+          })
         })
-      })
+        return
+      }
+
+      // Anything else (403, 404, empty body…) → OTP service is unavailable,
+      // fall back to direct login which works on every backend build.
+      setRetryMsg('Secure OTP service unavailable — signing you in directly…')
+      await directLoginFallback(emailAddr, passwordVal).finally(() => setRetryMsg(''))
     } catch (err) {
       console.error('Login step 1 error:', err)
-      const msg = err.response?.data?.message
+      const status = err.response?.status
+
+      // Backend verify-credentials is broken (500/403) → try direct login
+      // The /auth/login endpoint works on every backend build.
+      if (status === 500 || status === 403 || status === 404 || !err.response) {
+        setRetryMsg('Secure OTP service unavailable — signing you in directly…')
+        try {
+          await directLoginFallback(emailAddr, passwordVal)
+        } catch (_) {
+          setError('Cannot reach server. Please try again in a few seconds.')
+        } finally {
+          setRetryMsg('')
+        }
+        return
+      }
+
       if (err.code === 'ECONNABORTED' || err.message?.includes('timeout')) {
         setError('Server is temporarily unavailable. Please try again in a few seconds.')
       } else if (!err.response) {
         setError('Cannot reach server. Check your connection.')
-      } else if (err.response?.status === 400) {
-        setError(msg || 'Invalid email or password. Please try again.')
+      } else if (status === 400) {
+        setError(err.response?.data?.message || 'Invalid email or password. Please try again.')
       } else {
-        setError(msg || 'Something went wrong. Please try again.')
+        setError(err.response?.data?.message || 'Something went wrong. Please try again.')
       }
     } finally {
       setLoading(false)

@@ -5,6 +5,26 @@
   "framework": "vite",
   "rewrites": [
     {
+      "source": "/backend/auth/login",
+      "destination": "https://tradepro-backend-erfj.onrender.com/api/auth/login"
+    },
+    {
+      "source": "/backend/auth/register",
+      "destination": "https://tradepro-backend-erfj.onrender.com/api/auth/register"
+    },
+    {
+      "source": "/backend/auth/:path*",
+      "destination": "https://tradepro-backend-erfj.onrender.com/auth/:path*"
+    },
+    {
+      "source": "/backend/health/:path*",
+      "destination": "https://tradepro-backend-erfj.onrender.com/health/:path*"
+    },
+    {
+      "source": "/backend/health",
+      "destination": "https://tradepro-backend-erfj.onrender.com/health"
+    },
+    {
       "source": "/backend/:path*",
       "destination": "https://tradepro-backend-erfj.onrender.com/api/:path*"
     },

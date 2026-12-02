@@ -24,7 +24,7 @@ import java.time.Duration;
  * 5. No sensitive data logged
  */
 @RestController
-@RequestMapping("/auth")
+@RequestMapping({"/auth", "/api/auth"})   // dual map: works via /auth/* (new) and /api/auth/* (legacy)
 public class AuthController {
 
     private final AuthService authService;
