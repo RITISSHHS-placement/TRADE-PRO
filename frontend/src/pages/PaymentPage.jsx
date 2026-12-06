@@ -128,13 +128,9 @@ export default function PaymentPage() {
   const goToStep = useCallback((s) => startTransition(() => setStep(s)), [])
 
   const handlePay = useCallback(() => {
-    goToStep(3)
-    setProcessing(true)
+    // Generate transaction ID and go straight to success — no fake processing delay
     setTransactionId('TXN' + Date.now() + Math.random().toString(36).substr(2, 6).toUpperCase())
-    setTimeout(() => {
-      setProcessing(false)
-      goToStep(4)
-    }, 2500)
+    goToStep(4)
   }, [goToStep])
 
   // Extract symbol from product name for logo
