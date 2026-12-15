@@ -287,13 +287,14 @@ Resources:
             - Name: APP_COOKIES_SECURE
               Value: "true"
           # The runtime image is eclipse-temurin:17-jre-jammy, which has bash
-          # but no curl/wget. A bash /dev/tcp connect probe is the portable
-          # container healthcheck; the ALB performs the real HTTP check on
-          # /api/health via BackendTargetGroup.
+          # but no curl/wget. CMD-SHELL probes run via /bin/sh (dash), where
+          # /dev/tcp redirections do not work, so bash must be invoked
+          # explicitly for the connect probe; the ALB still performs
+          # the real HTTP check on /api/health via BackendTargetGroup.
           HealthCheck:
             Command:
               - CMD-SHELL
-              - exec 3<>/dev/tcp/localhost/8080 || exit 1
+              - bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080' || exit 1
             Interval: 30
             Timeout: 5
             Retries: 3
