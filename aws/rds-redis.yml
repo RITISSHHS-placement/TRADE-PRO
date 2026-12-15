@@ -1,8 +1,9 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
   TradePro data layer — RDS PostgreSQL 16 (db.t3.micro, free-tier eligible) and
-  ElastiCache Redis 7.0 (cache.t3.micro, cluster mode disabled). Deploy this
-  stack first; its outputs feed the ECS stack parameters.
+  ElastiCache Redis 7.0 (cache.t3.micro, cluster mode disabled). The ECS stack
+  (tradepro-ecs) must exist first so this stack can reference its backend
+  security group; this stack's outputs then feed the ECS stack parameters.
 
 Parameters:
   VpcId:
@@ -78,6 +79,12 @@ Resources:
           ToPort: 6379
           SourceSecurityGroupId: !Ref BackendSecurityGroupId
 
+  RedisSubnetGroup:
+    Type: AWS::ElastiCache::SubnetGroup
+    Properties:
+      Description: Subnets available to the TradePro ElastiCache cluster
+      SubnetIds: !Ref SubnetIds
+
   RedisCacheCluster:
     Type: AWS::ElastiCache::CacheCluster
     Properties:
@@ -87,12 +94,6 @@ Resources:
       CacheNodeType: cache.t3.micro
       NumCacheNodes: 1
       CacheSubnetGroupName: !Ref RedisSubnetGroup
-
-  RedisSubnetGroup:
-    Type: AWS::ElastiCache::SubnetGroup
-    Properties:
-      Description: Subnets available to the TradePro ElastiCache cluster
-      SubnetIds: !Ref SubnetIds
       VpcSecurityGroupIds:
         - !GetAtt RedisSecurityGroup.GroupId
 
