@@ -67,6 +67,9 @@ public class SecurityConfig {
         "/health/**",
         "/api/market/**",
         "/market/**",
+        // Razorpay webhook — called by Razorpay's servers with no JWT cookie;
+        // the endpoint authenticates itself via the X-Razorpay-Signature HMAC.
+        "/api/webhooks/**",
         "/actuator/health",
         "/actuator/info"
     };

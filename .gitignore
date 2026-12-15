@@ -51,3 +51,6 @@ backend/data/
 .poolside/
 .freebuff/
 *.bak
+
+# Agent workflow review artifacts (local only, never committed)
+.agents/

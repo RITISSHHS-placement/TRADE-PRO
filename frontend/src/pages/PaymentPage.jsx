@@ -87,6 +87,7 @@ export default function PaymentPage() {
         amount: Math.round(finalAmount * 100), // rupees → paise
         currency: 'INR',
         receipt: 'order_' + Date.now(),
+        tradeId: tradeIdParam ? Number(tradeIdParam) : undefined,
       })
       const order = res.data?.data || res.data
 
@@ -112,7 +113,8 @@ export default function PaymentPage() {
             goToStep(4)
           } catch (e) {
             setPaying(false)
-            setPayError(e.response?.data?.message || 'Payment verification failed. If money was debited, it will be refunded automatically.')
+            setPayError(e.response?.data?.message
+              || `Payment verification failed. If money was debited, contact TradePro support with payment ID ${response.razorpay_payment_id}.`)
           }
         },
         modal: {
