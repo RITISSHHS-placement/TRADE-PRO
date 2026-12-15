@@ -1,0 +1,111 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  TradePro data layer — RDS PostgreSQL 16 (db.t3.micro, free-tier eligible) and
+  ElastiCache Redis 7.0 (cache.t3.micro, cluster mode disabled). Deploy this
+  stack first; its outputs feed the ECS stack parameters.
+
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: VPC that hosts the ECS tasks (same VPC as the ECS stack).
+  SubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: Two different subnets for the DB subnet group. The public subnets used by the Fargate tasks work for a test setup (RDS stays non-public); use private subnets for production.
+  BackendSecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+    Description: Backend tasks security group from the tradepro-ecs stack — allowed to reach PostgreSQL (5432) and Redis (6379).
+  MasterUsername:
+    Type: String
+    Default: tradepro
+    AllowedPattern: "[a-zA-Z][a-zA-Z0-9_]*"
+    Description: RDS master username; must match the DbUsername parameter of the ECS stack.
+  MasterUserPassword:
+    Type: String
+    NoEcho: true
+    Description: RDS master password (8+ chars, mixed case, digits). Keep in SSM SecureString / secrets manager for production.
+  DatabaseName:
+    Type: String
+    Default: tradeprodb
+    Description: Initial database name.
+
+Resources:
+  DatabaseSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Subnets available to the TradePro RDS instance
+      SubnetIds: !Ref SubnetIds
+
+  DatabaseSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow PostgreSQL from TradePro backend tasks
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          SourceSecurityGroupId: !Ref BackendSecurityGroupId
+
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      DBInstanceIdentifier: tradepro-db
+      Engine: postgres
+      EngineVersion: "16"
+      DBInstanceClass: db.t3.micro
+      AllocatedStorage: "20"
+      StorageType: gp2
+      DBName: !Ref DatabaseName
+      MasterUsername: !Ref MasterUsername
+      MasterUserPassword: !Ref MasterUserPassword
+      DBSubnetGroupName: !Ref DatabaseSubnetGroup
+      PubliclyAccessible: false
+      VPCSecurityGroups:
+        - !GetAtt DatabaseSecurityGroup.GroupId
+      MultiAZ: false
+      BackupRetentionPeriod: 7
+
+  RedisSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow Redis from TradePro backend tasks
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 6379
+          ToPort: 6379
+          SourceSecurityGroupId: !Ref BackendSecurityGroupId
+
+  RedisCacheCluster:
+    Type: AWS::ElastiCache::CacheCluster
+    Properties:
+      CacheClusterId: tradepro-redis
+      Engine: redis
+      EngineVersion: "7.0"
+      CacheNodeType: cache.t3.micro
+      NumCacheNodes: 1
+      CacheSubnetGroupName: !Ref RedisSubnetGroup
+
+  RedisSubnetGroup:
+    Type: AWS::ElastiCache::SubnetGroup
+    Properties:
+      Description: Subnets available to the TradePro ElastiCache cluster
+      SubnetIds: !Ref SubnetIds
+      VpcSecurityGroupIds:
+        - !GetAtt RedisSecurityGroup.GroupId
+
+Outputs:
+  DBEndpoint:
+    Description: RDS PostgreSQL endpoint (use as DB_HOST for the backend).
+    Value: !GetAtt Database.Endpoint.Address
+  DBPort:
+    Description: RDS PostgreSQL port.
+    Value: !GetAtt Database.Endpoint.Port
+  RedisEndpoint:
+    Description: ElastiCache Redis endpoint (use as REDIS_HOST for the backend).
+    Value: !GetAtt RedisCacheCluster.RedisEndpoint.Address
+  RedisPort:
+    Description: ElastiCache Redis port.
+    Value: !GetAtt RedisCacheCluster.RedisEndpoint.Port

@@ -1,0 +1,44 @@
+{
+  "_comment": "Reference ECS task definition for TradePro frontend (nginx serving the Vite SPA and proxying /backend/* and /yf/*). The image is frontend/Dockerfile built as-is. BACKEND_UPSTREAM must be the CloudMap DNS name of the backend service so nginx reaches the backend inside the VPC without CORS. The healthcheck uses busybox wget, which ships with nginx:alpine. Register manually with aws ecs register-task-definition --cli-input-json file://aws/task-definitions/frontend.json after replacing placeholders.",
+  "family": "tradepro-frontend",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "256",
+  "memory": "512",
+  "executionRoleArn": "${TASK_EXECUTION_ROLE_ARN}",
+  "taskRoleArn": "${TASK_EXECUTION_ROLE_ARN}",
+  "containerDefinitions": [
+    {
+      "name": "frontend",
+      "image": "${FRONTEND_IMAGE}",
+      "essential": true,
+      "portMappings": [
+        {
+          "containerPort": 80,
+          "protocol": "tcp"
+        }
+      ],
+      "environment": [
+        { "name": "BACKEND_UPSTREAM", "value": "http://backend.tradepro.local:8080" }
+      ],
+      "healthCheck": {
+        "command": [
+          "CMD-SHELL",
+          "wget -q -O /dev/null http://localhost:80/ || exit 1"
+        ],
+        "interval": 30,
+        "timeout": 5,
+        "retries": 3,
+        "startPeriod": 30
+      },
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/tradepro-frontend",
+          "awslogs-region": "${AWS_REGION}",
+          "awslogs-stream-prefix": "tradepro"
+        }
+      }
+    }
+  ]
+}

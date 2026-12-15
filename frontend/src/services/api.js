@@ -119,6 +119,11 @@ export const tradeAPI = {
 export const paymentAPI = {
   verify: (tradeId, paymentReference) =>
     api.post('/payments/verify', { tradeId, paymentReference }),
+  createOrder: (data) => api.post('/payments/create-order', data),
+  verifyRazorpay: ({ razorpayOrderId, razorpayPaymentId, razorpaySignature, tradeId }) =>
+    api.post('/payments/verify', {
+      razorpayOrderId, razorpayPaymentId, razorpaySignature, ...(tradeId ? { tradeId } : {}),
+    }),
 }
 
 // ---- User API ----

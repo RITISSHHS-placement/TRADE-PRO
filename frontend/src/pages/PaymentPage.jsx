@@ -1,10 +1,10 @@
-import React, { useState, useCallback, startTransition, useRef, useEffect, useMemo } from 'react'
+import React, { useState, useCallback, startTransition, useMemo } from 'react'
+import { useSelector } from 'react-redux'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
-  ArrowLeft, CreditCard, Landmark, Wallet, Smartphone,
-  CheckCircle, Lock, Shield, ChevronRight, X, Zap,
-  TrendingUp, ArrowUpRight, IndianRupee, QrCode, Copy, Check,
+  ArrowLeft, CheckCircle, Lock, Shield, ChevronRight, ArrowUpRight, Zap,
 } from 'lucide-react'
+import { paymentAPI } from '../services/api'
 import CompanyLogo from '../components/CompanyLogo'
 
 const T = {
@@ -18,13 +18,6 @@ const T = {
   purple: '#8b5cf6', purpleBg: 'rgba(139,92,246,0.08)',
 }
 
-const PAYMENT_METHODS = [
-  { id: 'upi', icon: Smartphone, label: 'UPI', desc: 'GPay, PhonePe, Paytm — instant', color: T.green },
-  { id: 'card', icon: CreditCard, label: 'Credit / Debit Card', desc: 'Visa, Mastercard, RuPay', color: T.blue },
-  { id: 'netbanking', icon: Landmark, label: 'Net Banking', desc: 'All major banks supported', color: T.purple },
-  { id: 'wallet', icon: Wallet, label: 'Wallet', desc: 'Paytm, PhonePe wallet', color: T.amber },
-]
-
 const QUICK_AMOUNTS = [500, 1000, 2000, 5000, 10000, 25000]
 
 const INVESTMENT_ICONS = {
@@ -32,9 +25,20 @@ const INVESTMENT_ICONS = {
   'IPO': '📈', 'Stock': '💹', 'ETF': '📦', 'default': '💰',
 }
 
+// Dynamically load the Razorpay checkout script on first pay click only.
+const loadRazorpayScript = () => new Promise((resolve, reject) => {
+  if (window.Razorpay) return resolve(true)
+  const script = document.createElement('script')
+  script.src = 'https://checkout.razorpay.com/v1/checkout.js'
+  script.onload = () => resolve(true)
+  script.onerror = () => reject(new Error('Failed to load Razorpay checkout. Check your connection and try again.'))
+  document.body.appendChild(script)
+})
+
 export default function PaymentPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const user = useSelector(s => s.auth.user)
 
   // Get params from URL
   const productName = searchParams.get('name') || 'Investment'
@@ -48,6 +52,7 @@ export default function PaymentPage() {
   const amountParam = parseFloat(searchParams.get('amount') || '0')
   const symbolParam = searchParams.get('symbol') || ''
   const exchangeParam = searchParams.get('exchange') || 'NSE'
+  const tradeIdParam = searchParams.get('tradeId')
 
   // If coming from a trade (has amount OR has qty + price), skip step 1
   const hasAmount = amountParam > 0
@@ -60,78 +65,67 @@ export default function PaymentPage() {
   const [step, setStep] = useState(isTradeFlow ? 2 : 1) // 1=amount, 2=payment, 3=processing, 4=success
   const [amount, setAmount] = useState(minAmount)
   const [customAmount, setCustomAmount] = useState(hasAmount ? String(amountParam) : '')
-  const [payMethod, setPayMethod] = useState('upi')
-  const [upiId, setUpiId] = useState('')
-  const [processing, setProcessing] = useState(false)
+  const [paying, setPaying] = useState(false)
+  const [payError, setPayError] = useState('')
   const [transactionId, setTransactionId] = useState('')
-  const [copied, setCopied] = useState(false)
-  const canvasRef = useRef(null)
 
   const finalAmount = isTradeFlow
     ? tradeAmount
     : (customAmount ? Number(customAmount) : amount)
 
-  // Generate UPI QR code on canvas when step 2 and UPI selected
-  useEffect(() => {
-    if (step === 2 && payMethod === 'upi' && canvasRef.current) {
-      const canvas = canvasRef.current
-      const ctx = canvas.getContext('2d')
-      const size = 160
-      canvas.width = size
-      canvas.height = size
-      ctx.fillStyle = '#fff'
-      ctx.fillRect(0, 0, size, size)
-      // Simple QR-like pattern (visual placeholder — real QR needs library)
-      const upiStr = `upi://pay?pa=${upiId || 'user@upi'}&pn=TradePro&am=${finalAmount}&cu=INR`
-      ctx.fillStyle = '#1a1a2e'
-      // Draw data-matrix style pattern for visual effect
-      const cellSize = 4
-      const cells = Math.floor(size / cellSize)
-      for (let y = 0; y < cells; y++) {
-        for (let x = 0; x < cells; x++) {
-          // Corner finder patterns
-          const isCorner = (x < 7 && y < 7) || (x >= cells - 7 && y < 7) || (x < 7 && y >= cells - 7)
-          const isCornerBorder = isCorner && (
-            x === 0 || y === 0 || x === 6 || y === 6 ||
-            x === cells - 1 || y === 6 || x === cells - 7 || y === cells - 1
-          )
-          const isCornerFill = isCorner && x >= 1 && x <= 5 && y >= 1 && y <= 5 &&
-            !(x >= 2 && x <= 4 && y >= 2 && y <= 4)
-          const isBorder = x === 0 || y === 0 || x === cells - 1 || y === cells - 1
-          const seed = (x * 7 + y * 13 + upiStr.length) % 17
-          const isData = !isCorner && (seed < 5 || seed === 7 || seed === 11)
-          if (isCornerBorder || isCornerFill || isBorder || isData) {
-            ctx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize)
-          }
-        }
-      }
-      // Center logo area
-      const logoSize = 24
-      ctx.fillStyle = '#fff'
-      ctx.fillRect((size - logoSize) / 2 - 2, (size - logoSize) / 2 - 2, logoSize + 4, logoSize + 4)
-      ctx.fillStyle = '#1a73e8'
-      ctx.fillRect((size - logoSize) / 2, (size - logoSize) / 2, logoSize, logoSize)
-      ctx.fillStyle = '#fff'
-      ctx.font = 'bold 10px sans-serif'
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
-      ctx.fillText('TP', size / 2, size / 2)
-    }
-  }, [step, payMethod, upiId, finalAmount])
-
-  const handleCopy = () => {
-    navigator.clipboard?.writeText(upiId || 'user@upi')
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
-  }
-
   const goToStep = useCallback((s) => startTransition(() => setStep(s)), [])
 
-  const handlePay = useCallback(() => {
-    // Generate transaction ID and go straight to success — no fake processing delay
-    setTransactionId('TXN' + Date.now() + Math.random().toString(36).substr(2, 6).toUpperCase())
-    goToStep(4)
-  }, [goToStep])
+  const handlePay = useCallback(async () => {
+    if (paying) return
+    setPaying(true)
+    setPayError('')
+    try {
+      await loadRazorpayScript()
+
+      // Create the order server-side so the amount is signed by our API keys.
+      const res = await paymentAPI.createOrder({
+        amount: Math.round(finalAmount * 100), // rupees → paise
+        currency: 'INR',
+        receipt: 'order_' + Date.now(),
+      })
+      const order = res.data?.data || res.data
+
+      const rzp = new window.Razorpay({
+        key: order.keyId,
+        amount: order.amount || Math.round(finalAmount * 100),
+        currency: order.currency || 'INR',
+        name: 'TradePro',
+        description: productName,
+        order_id: order.orderId,
+        prefill: { email: user?.email || '' },
+        theme: { color: '#1a73e8' },
+        handler: async (response) => {
+          try {
+            await paymentAPI.verifyRazorpay({
+              razorpayOrderId: response.razorpay_order_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature,
+              tradeId: tradeIdParam || undefined,
+            })
+            setTransactionId(response.razorpay_payment_id)
+            setPaying(false)
+            goToStep(4)
+          } catch (e) {
+            setPaying(false)
+            setPayError(e.response?.data?.message || 'Payment verification failed. If money was debited, it will be refunded automatically.')
+          }
+        },
+        modal: {
+          ondismiss: () => setPaying(false),
+        },
+      })
+      rzp.on('payment.failed', () => setPaying(false))
+      rzp.open()
+    } catch (e) {
+      setPaying(false)
+      setPayError(e.response?.data?.message || e.message || 'Unable to start payment. Please try again.')
+    }
+  }, [finalAmount, productName, user, tradeIdParam, paying, goToStep])
 
   // Extract symbol from product name for logo
   const productSymbol = useMemo(() => {
@@ -228,23 +222,25 @@ export default function PaymentPage() {
               </div>
 
               <div style={{ padding: '24px' }}>
-                {/* Quick Amounts */}
-                <div style={{ marginBottom: 20 }}>
-                  <label style={{ fontSize: 11, fontWeight: 700, color: T.textMute, textTransform: 'uppercase', letterSpacing: 0.5, display: 'block', marginBottom: 8 }}>
-                    Select Amount
-                  </label>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-                    {QUICK_AMOUNTS.map(a => (
-                      <button key={a} onClick={() => { setAmount(a); setCustomAmount('') }} style={{
-                        padding: '12px 0', borderRadius: 10,
-                        border: `1.5px solid ${amount === a && !customAmount ? T.blue : T.border}`,
-                        background: amount === a && !customAmount ? T.blueBg : T.white,
-                        color: amount === a && !customAmount ? T.blue : T.textSub,
-                        fontSize: 14, fontWeight: 700, cursor: 'pointer', transition: 'all 0.15s',
-                      }}>₹{a.toLocaleString('en-IN')}</button>
-                    ))}
+                {/* Quick Amounts — trade flow already knows the amount from URL params */}
+                {!isTradeFlow && (
+                  <div style={{ marginBottom: 20 }}>
+                    <label style={{ fontSize: 11, fontWeight: 700, color: T.textMute, textTransform: 'uppercase', letterSpacing: 0.5, display: 'block', marginBottom: 8 }}>
+                      Select Amount
+                    </label>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                      {QUICK_AMOUNTS.map(a => (
+                        <button key={a} onClick={() => { setAmount(a); setCustomAmount('') }} style={{
+                          padding: '12px 0', borderRadius: 10,
+                          border: `1.5px solid ${amount === a && !customAmount ? T.blue : T.border}`,
+                          background: amount === a && !customAmount ? T.blueBg : T.white,
+                          color: amount === a && !customAmount ? T.blue : T.textSub,
+                          fontSize: 14, fontWeight: 700, cursor: 'pointer', transition: 'all 0.15s',
+                        }}>₹{a.toLocaleString('en-IN')}</button>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {/* Custom Amount */}
                 <div style={{ marginBottom: 24 }}>
@@ -290,11 +286,11 @@ export default function PaymentPage() {
             </>
           )}
 
-          {/* Step 2: Payment Method */}
+          {/* Step 2: Payment */}
           {step === 2 && (
             <>
               <div style={{ padding: '20px 24px', borderBottom: `1px solid ${T.border}` }}>
-                <div style={{ fontSize: 16, fontWeight: 800, color: T.text }}>Select Payment Method</div>
+                <div style={{ fontSize: 16, fontWeight: 800, color: T.text }}>Complete Payment</div>
                 <div style={{ fontSize: 12, color: T.textMute, marginTop: 4 }}>
                   {isTradeFlow ? (
                     <span>{sideParam} {tradeQty} × ₹{tradePrice.toLocaleString('en-IN')} = <strong style={{color:T.text}}>₹{tradeAmount.toLocaleString('en-IN')}</strong></span>
@@ -305,77 +301,44 @@ export default function PaymentPage() {
               </div>
 
               <div style={{ padding: '20px 24px' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
-                  {PAYMENT_METHODS.map(m => (
-                    <button key={m.id} onClick={() => setPayMethod(m.id)} style={{
-                      display: 'flex', alignItems: 'center', gap: 14,
-                      padding: '16px 18px', borderRadius: 12,
-                      border: `1.5px solid ${payMethod === m.id ? T.blue : T.border}`,
-                      background: payMethod === m.id ? T.blueBg : T.white,
-                      cursor: 'pointer', textAlign: 'left', transition: 'all 0.15s',
-                    }}>
-                      <div style={{ width: 44, height: 44, borderRadius: 10, background: `${m.color}12`, display: 'grid', placeItems: 'center', flexShrink: 0 }}>
-                        <m.icon size={20} color={m.color} />
-                      </div>
-                      <div style={{ flex: 1 }}>
-                        <div style={{ fontSize: 14, fontWeight: 700, color: payMethod === m.id ? T.blue : T.text }}>{m.label}</div>
-                        <div style={{ fontSize: 12, color: T.textMute }}>{m.desc}</div>
-                      </div>
-                      {payMethod === m.id && <CheckCircle size={18} color={T.blue} />}
-                    </button>
-                  ))}
+                {/* Payment methods — handled by Razorpay checkout */}
+                <div style={{ marginBottom: 20 }}>
+                  <label style={{ fontSize: 11, fontWeight: 700, color: T.textMute, textTransform: 'uppercase', letterSpacing: 0.5, display: 'block', marginBottom: 8 }}>
+                    Payment Method
+                  </label>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {['UPI', 'Credit / Debit Card', 'Net Banking', 'Wallet'].map(m => (
+                      <span key={m} style={{
+                        padding: '6px 12px', borderRadius: 8, border: `1px solid ${T.border}`,
+                        background: T.bg, fontSize: 12, fontWeight: 600, color: T.textSub,
+                      }}>{m}</span>
+                    ))}
+                  </div>
+                  <div style={{ fontSize: 12, color: T.textMute, marginTop: 8 }}>
+                    Choose your preferred method in the secure Razorpay checkout window.
+                  </div>
                 </div>
 
-                {/* UPI Section with QR Code */}
-                {payMethod === 'upi' && (
-                  <div style={{ marginBottom: 20 }}>
-                    {/* QR Code */}
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '20px', background: T.bg, borderRadius: 12, border: `1px solid ${T.border}`, marginBottom: 16 }}>
-                      <div style={{ fontSize: 11, fontWeight: 700, color: T.textMute, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 12 }}>
-                        Scan to Pay ₹{finalAmount.toLocaleString('en-IN')}
-                      </div>
-                      <canvas ref={canvasRef} style={{ width: 160, height: 160, borderRadius: 8, border: `1px solid ${T.border}` }} />
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 10 }}>
-                        <span style={{ fontSize: 12, color: T.textSub, fontFamily: 'monospace' }}>{upiId || 'user@upi'}</span>
-                        <button onClick={handleCopy} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2, display: 'flex' }}>
-                          {copied ? <Check size={13} color={T.green} /> : <Copy size={13} color={T.textMute} />}
-                        </button>
-                      </div>
-                    </div>
-                    {/* UPI ID input */}
-                    <label style={{ fontSize: 11, fontWeight: 700, color: T.textMute, textTransform: 'uppercase', letterSpacing: 0.5, display: 'block', marginBottom: 8 }}>
-                      Or enter UPI ID
-                    </label>
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      <input value={upiId} onChange={e => setUpiId(e.target.value)} placeholder="yourname@upi"
-                        style={{ flex: 1, padding: '12px 14px', border: `1.5px solid ${T.border}`, borderRadius: 10, fontSize: 14, color: T.text, outline: 'none', boxSizing: 'border-box' }} />
-                    </div>
-                    <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-                      {['gpay', 'phonepe', 'paytm'].map(id => (
-                        <button key={id} onClick={() => setUpiId(`user@${id}`)} style={{
-                          padding: '5px 10px', borderRadius: 6, border: `1px solid ${T.border}`,
-                          background: T.white, fontSize: 11, color: T.textSub, cursor: 'pointer',
-                          textTransform: 'capitalize', fontWeight: 600,
-                        }}>{id}</button>
-                      ))}
-                    </div>
+                {payError && (
+                  <div style={{ background: T.redBg, border: `1px solid rgba(239,68,68,0.2)`, borderRadius: 10, padding: '10px 14px', marginBottom: 16 }}>
+                    <span style={{ fontSize: 12, color: T.red, fontWeight: 600 }}>{payError}</span>
                   </div>
                 )}
 
                 {/* Security badge */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: T.greenBg, border: `1px solid rgba(34,197,94,0.2)`, borderRadius: 10, padding: '10px 14px', marginBottom: 20 }}>
                   <Shield size={15} color={T.green} />
-                  <span style={{ fontSize: 12, color: T.greenDark, fontWeight: 600 }}>Secured with 256-bit SSL encryption · PCI DSS compliant</span>
+                  <span style={{ fontSize: 12, color: T.greenDark, fontWeight: 600 }}>Secured by Razorpay · PCI DSS Level 1 certified</span>
                 </div>
 
-                <button onClick={handlePay} style={{
+                <button onClick={handlePay} disabled={paying} style={{
                   width: '100%', padding: '14px', borderRadius: 10, border: 'none',
-                  background: T.green, color: '#fff',
-                  fontSize: 15, fontWeight: 800, cursor: 'pointer',
+                  background: paying ? T.border : T.green, color: paying ? T.textMute : '#fff',
+                  fontSize: 15, fontWeight: 800, cursor: paying ? 'default' : 'pointer',
                   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
                   transition: 'all 0.15s',
                 }}>
-                  Pay ₹{finalAmount.toLocaleString('en-IN')} <ArrowUpRight size={16} />
+                  {paying ? 'Opening Razorpay Checkout…' : `Pay ₹${finalAmount.toLocaleString('en-IN')} — UPI · Card · Net Banking`} {!paying && <ArrowUpRight size={16} />}
                 </button>
               </div>
             </>
@@ -431,7 +394,7 @@ export default function PaymentPage() {
                       ['Price', `₹${tradePrice.toLocaleString('en-IN')}`],
                     ] : []),
                     ['Amount', `₹${finalAmount.toLocaleString('en-IN')}`],
-                    ['Payment via', PAYMENT_METHODS.find(m => m.id === payMethod)?.label || ''],
+                    ['Payment via', 'Razorpay — UPI · Card · Net Banking'],
                     ['Status', '✓ Completed'],
                     ['Date', new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })],
                     ['Time', new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })],

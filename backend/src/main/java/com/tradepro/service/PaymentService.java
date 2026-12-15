@@ -38,10 +38,11 @@ public class PaymentService {
             throw new IllegalStateException("Only pending trades can be verified");
         }
 
-        // Placeholder for real payment gateway verification logic.
-        // In production, swap this with a call to the payments provider,
-        // validate signatures, and reconcile amounts.
-        boolean paymentValid = paymentReference.matches("^[A-Z0-9_-]{8,64}$");
+        // The Razorpay path verifies the checkout HMAC signature upstream
+        // (RazorpayService.verifySignature) before reaching here; legacy callers
+        // still pass an opaque reference, so keep a sanity check on its shape.
+        // Razorpay payment ids look like "pay_M9xYz..." — mixed case.
+        boolean paymentValid = paymentReference.matches("^[A-Za-z0-9_-]{8,64}$");
         if (!paymentValid) {
             return false;
         }

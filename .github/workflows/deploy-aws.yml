@@ -1,0 +1,127 @@
+name: Deploy AWS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  AWS_REGION: ${{ secrets.AWS_REGION }}
+  DATA_STACK_NAME: tradepro-data
+  ECS_STACK_NAME: tradepro-ecs
+  BACKEND_REPO: tradepro-backend
+  FRONTEND_REPO: tradepro-frontend
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    outputs:
+      backend_image: ${{ steps.backend.outputs.image }}
+      frontend_image: ${{ steps.frontend.outputs.image }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Log in to Amazon ECR
+        id: ecr-login
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build, tag and push backend image
+        id: backend
+        env:
+          REGISTRY: ${{ steps.ecr-login.outputs.registry }}
+          IMAGE_TAG: git-${{ github.sha }}
+        run: |
+          docker build -f backend/Dockerfile -t "$REGISTRY/$BACKEND_REPO:$IMAGE_TAG" backend
+          docker push "$REGISTRY/$BACKEND_REPO:$IMAGE_TAG"
+          echo "image=$REGISTRY/$BACKEND_REPO:$IMAGE_TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Build, tag and push frontend image
+        id: frontend
+        env:
+          REGISTRY: ${{ steps.ecr-login.outputs.registry }}
+          IMAGE_TAG: git-${{ github.sha }}
+        run: |
+          docker build -f frontend/Dockerfile -t "$REGISTRY/$FRONTEND_REPO:$IMAGE_TAG" frontend
+          docker push "$REGISTRY/$FRONTEND_REPO:$IMAGE_TAG"
+          echo "image=$REGISTRY/$FRONTEND_REPO:$IMAGE_TAG" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build-and-push
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Deploy data stack (RDS + ElastiCache)
+        run: |
+          aws cloudformation deploy \
+            --template-file aws/rds-redis.yml \
+            --stack-name "$DATA_STACK_NAME" \
+            --capabilities CAPABILITY_NAMED_IAM \
+            --no-fail-on-empty-changeset \
+            --parameter-overrides \
+              VpcId="${{ secrets.AWS_VPC_ID }}" \
+              SubnetIds="${{ secrets.AWS_SUBNET_IDS }}" \
+              BackendSecurityGroupId="${{ secrets.AWS_BACKEND_SG_ID }}" \
+              MasterUserPassword="${{ secrets.AWS_DB_PASSWORD }}"
+
+      - name: Read data stack outputs
+        run: |
+          set -euo pipefail
+          OUTS="$(aws cloudformation describe-stacks --stack-name "$DATA_STACK_NAME" --query 'Stacks[0].Outputs')"
+          DB_ENDPOINT="$(python3 -c "import json,sys;o={x['OutputKey']:x['OutputValue'] for x in json.loads(sys.argv[1])};print(o['DBEndpoint'])" "$OUTS")"
+          REDIS_ENDPOINT="$(python3 -c "import json,sys;o={x['OutputKey']:x['OutputValue'] for x in json.loads(sys.argv[1])};print(o['RedisEndpoint'])" "$OUTS")"
+          echo "DB_ENDPOINT=$DB_ENDPOINT" >> "$GITHUB_ENV"
+          echo "REDIS_ENDPOINT=$REDIS_ENDPOINT" >> "$GITHUB_ENV"
+
+      - name: Deploy ECS stack (cluster, ALB, services)
+        run: |
+          BACKEND_IMAGE="${{ needs.build-and-push.outputs.backend_image }}"
+          FRONTEND_IMAGE="${{ needs.build-and-push.outputs.frontend_image }}"
+          ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
+          BACKEND_IMAGE="${BACKEND_IMAGE:-${ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${BACKEND_REPO}:latest}"
+          FRONTEND_IMAGE="${FRONTEND_IMAGE:-${ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${FRONTEND_REPO}:latest}"
+          aws cloudformation deploy \
+            --template-file aws/ecs-cluster.yml \
+            --stack-name "$ECS_STACK_NAME" \
+            --capabilities CAPABILITY_NAMED_IAM \
+            --no-fail-on-empty-changeset \
+            --parameter-overrides \
+              VpcId="${{ secrets.AWS_VPC_ID }}" \
+              PublicSubnetIds="${{ secrets.AWS_SUBNET_IDS }}" \
+              CertificateArn="${{ secrets.AWS_ACM_CERT_ARN }}" \
+              BackendImage="$BACKEND_IMAGE" \
+              FrontendImage="$FRONTEND_IMAGE" \
+              DbEndpoint="${{ env.DB_ENDPOINT }}" \
+              DbPassword="${{ secrets.AWS_DB_PASSWORD }}" \
+              RedisEndpoint="${{ env.REDIS_ENDPOINT }}" \
+              JwtSecret="${{ secrets.JWT_SECRET }}" \
+              MailUsername="${{ secrets.MAIL_USERNAME }}" \
+              MailPassword="${{ secrets.AWS_MAIL_PASSWORD }}" \
+              CorsAllowedOrigins="${{ secrets.CORS_ALLOWED_ORIGINS }}"
+
+      - name: Force new deployment of both services
+        run: |
+          aws ecs update-service --cluster tradepro-cluster --service tradepro-backend-service --force-new-deployment
+          aws ecs update-service --cluster tradepro-cluster --service tradepro-frontend-service --force-new-deployment
