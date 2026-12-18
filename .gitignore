@@ -54,3 +54,7 @@ backend/data/
 
 # Agent workflow review artifacts (local only, never committed)
 .agents/
+# AWS Copilot local artifacts (generated workspace marker; ./copilot symlink
+# fallback if a CLI version is used that cannot take --app-dir)
+.workspace
+/copilot

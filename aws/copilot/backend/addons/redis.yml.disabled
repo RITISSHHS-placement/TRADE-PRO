@@ -1,0 +1,73 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# TradePro backend addon — ElastiCache Redis 7.0 (OPTIONAL).
+#
+# The backend works WITHOUT Redis: spring.data.redis.host falls back to
+# localhost and the rate limiter degrades gracefully, so this addon ships
+# DISABLED. Copilot deploys every *.yml/*.yaml template in this addons
+# directory, so a file ending in ".disabled" is ignored by the CLI.
+#
+# Enable:
+#   mv aws/copilot/backend/addons/redis.yml.disabled \
+#      aws/copilot/backend/addons/redis.yml
+# Disable (after the backend stops referencing REDIS_HOST, which it always
+# treats as optional):
+#   mv aws/copilot/backend/addons/redis.yml \
+#      aws/copilot/backend/addons/redis.yml.disabled
+#
+# Output REDIS_HOST is injected into the backend container automatically by the
+# Copilot addon convention (Outputs -> SCREAMING_SNAKE env vars); the backend
+# manifest already sets REDIS_PORT=6379.
+#
+# Full-form CloudFormation intrinsics only (Fn::* maps, plain `Ref`), so this
+# file stays plain parseable YAML.
+# ─────────────────────────────────────────────────────────────────────────────
+Parameters:
+  App:
+    Type: String
+    Description: Your application's name.
+  Env:
+    Type: String
+    Description: The environment name your service is deployed to.
+  Name:
+    Type: String
+    Description: The workload's name (backend).
+
+Resources:
+  RedisCache:
+    Type: AWS::ElastiCache::ReplicationGroup
+    Metadata:
+      'aws:copilot:description': 'Optional Redis 7.0 cache for the TradePro backend rate limiter'
+    Properties:
+      ReplicationGroupDescription: TradePro optional Redis rate-limiter cache
+      Engine: redis
+      EngineVersion: '7.0'
+      CacheNodeType: cache.t3.micro
+      NumCacheClusters: 1
+      AutomaticFailoverEnabled: false
+      CacheSubnetGroupName:
+        Ref: RedisSubnetGroup
+      SecurityGroupIds:
+        - Fn::ImportValue:
+            Fn::Sub: '${App}-${Env}-EnvironmentSecurityGroup'
+
+  RedisSubnetGroup:
+    Type: AWS::ElastiCache::SubnetGroup
+    Metadata:
+      'aws:copilot:description': 'Subnet group for the optional TradePro Redis addon'
+    Properties:
+      Description: TradePro Redis addon subnets
+      SubnetIds:
+        Fn::Split:
+          - ','
+          - Fn::ImportValue:
+              Fn::Sub: '${App}-${Env}-PrivateSubnets'
+
+Outputs:
+  # Injected into the backend container as the env var REDIS_HOST, which
+  # spring.data.redis.host consumes (REDIS_PORT comes from the manifest).
+  REDIS_HOST:
+    Description: Redis primary endpoint consumed by the backend as REDIS_HOST.
+    Value:
+      Fn::GetAtt:
+        - RedisCache
+        - PrimaryEndPoint.Address
