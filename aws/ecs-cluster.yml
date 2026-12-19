@@ -391,6 +391,7 @@ Resources:
   # ── Autoscaling ──────────────────────────────────────────────────────────────
   BackendScalableTarget:
     Type: AWS::ApplicationAutoScaling::ScalableTarget
+    DependsOn: BackendService
     Properties:
       MaxCapacity: 3
       MinCapacity: 1
@@ -413,6 +414,7 @@ Resources:
 
   FrontendScalableTarget:
     Type: AWS::ApplicationAutoScaling::ScalableTarget
+    DependsOn: FrontendService
     Properties:
       MaxCapacity: 3
       MinCapacity: 1
