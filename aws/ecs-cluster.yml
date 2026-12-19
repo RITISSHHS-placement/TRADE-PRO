@@ -348,7 +348,6 @@ Resources:
     Type: AWS::ECS::Service
     DependsOn:
       - HttpListener
-      - HttpsListener
     Properties:
       ServiceName: tradepro-backend-service
       Cluster: !Ref Cluster
@@ -372,7 +371,6 @@ Resources:
     Type: AWS::ECS::Service
     DependsOn:
       - HttpListener
-      - HttpsListener
     Properties:
       ServiceName: tradepro-frontend-service
       Cluster: !Ref Cluster
