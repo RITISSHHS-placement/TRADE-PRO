@@ -399,7 +399,7 @@ Resources:
       ServiceNamespace: ecs
 
   BackendScalingPolicy:
-    Type: AWS::ApplicationAutoScaling::TargetTrackingScalingPolicy
+    Type: AWS::ApplicationAutoScaling::ScalingPolicy
     Properties:
       PolicyName: tradepro-backend-cpu70
       PolicyType: TargetTrackingScaling
@@ -421,7 +421,7 @@ Resources:
       ServiceNamespace: ecs
 
   FrontendScalingPolicy:
-    Type: AWS::ApplicationAutoScaling::TargetTrackingScalingPolicy
+    Type: AWS::ApplicationAutoScaling::ScalingPolicy
     Properties:
       PolicyName: tradepro-frontend-cpu70
       PolicyType: TargetTrackingScaling
