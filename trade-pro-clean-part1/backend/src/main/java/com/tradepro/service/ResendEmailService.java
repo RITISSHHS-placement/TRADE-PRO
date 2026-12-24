@@ -62,7 +62,8 @@ public class ResendEmailService {
                 "from",    fromEmail,
                 "to",      new String[]{ to },
                 "subject", subject,
-                "text",    body
+                body != null && body.trim().startsWith("<") ? "html" : "text", body
+
         );
 
         String json = objectMapper.writeValueAsString(payload);
