@@ -171,7 +171,7 @@ export default function PaymentModal({ order, onClose, onSuccess }) {
                 {l:'STT',v:fR(stt)},{l:'SEBI Charges',v:`₹${sebi}`},{l:'Stamp Duty',v:`₹${stamp}`},
               ].map((x,i) => !x ? <div key={i} style={{borderTop:`1px solid ${C.border}`,margin:'6px 0'}}/> : (
                 <div key={x.l} style={{display:'flex',justifyContent:'space-between',padding:'5px 0',fontSize:12}}>
-                  <span style={{color:T.textSub}}>{x.l}</span>
+                  <span style={{color:C.textSub}}>{x.l}</span>
                   <span style={{fontWeight:x.bold?900:700,color:x.color||C.text,fontFamily:x.mono?'monospace':'inherit'}}>{x.v}</span>
                 </div>
               ))}
@@ -342,7 +342,7 @@ export default function PaymentModal({ order, onClose, onSuccess }) {
             </div>
 
             {devOtpVal && (
-              <div style={{padding:'8px 12px',borderRadius:8,background:C.purpleDim,border:`1px solid rgba(139,92,246,0.25)`,
+              <div style={{padding:'8px 12px',borderRadius:8,background:'rgba(139,92,246,0.12)',border:`1px solid rgba(139,92,246,0.25)`,
                 fontSize:12,color:'#8b5cf6',lineHeight:1.5,textAlign:'center',marginBottom:8}}>
                 ⚠️ Dev mode — OTP: <strong>{devOtpVal}</strong>
               </div>

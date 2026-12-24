@@ -190,6 +190,7 @@ export default function DashboardLayout() {
               <NavLink
                 key={to}
                 to={to}
+                end={to === '/dashboard'}
                 title={tip}
                 className={({ isActive }) =>
                   `${styles.navLink} ${isActive ? styles.navLinkActive : ''}`
@@ -222,7 +223,7 @@ export default function DashboardLayout() {
             >
               <Zap size={13} /> <span className={styles.killSwitchLabel}>Kill Switch</span>
             </button>
-            <div className={styles.userChip}>
+            <div className={styles.userChip} onClick={() => navigate('/dashboard/settings')} style={{ cursor: 'pointer' }} title="Account Settings">
               <div className={styles.userAvatar}>
                 {user?.name?.charAt(0)?.toUpperCase() || 'U'}
               </div>

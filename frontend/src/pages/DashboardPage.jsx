@@ -6,7 +6,7 @@ import {
   Activity, RefreshCw, Clock, ArrowUpRight, ArrowDownRight,
   BarChart2, Newspaper, Globe, PieChart, Star,
   Wallet, Eye, Target, Flame, ArrowRight, ChevronRight,
-  Landmark, Coins, Bitcoin, BarChart3, LineChart,
+  Landmark, BarChart3,
 } from 'lucide-react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
@@ -18,11 +18,6 @@ import TradingViewWidget from '../components/TradingViewWidget'
 import styles from './DashboardPage.module.css'
 
 gsap.registerPlugin(ScrollTrigger)
-
-const STATUS_COLORS = {
-  PENDING: 'warning', COMPLETE: 'success',
-  CANCELLED: 'default', REJECTED: 'danger', PARTIAL: 'accent',
-}
 
 const fmt2 = (n) => (n ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const fmt0 = (n) => (n ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })
@@ -37,13 +32,26 @@ const fmtTime = (ts) =>
 
 const TICKER_INDICES = ['NIFTY 50', 'NIFTY BANK', 'SENSEX', 'NIFTY IT', 'INDIA VIX']
 
+const TV_SYMBOL_MAP = {
+  'NIFTY 50': 'NSE:NIFTY',
+  'NIFTY BANK': 'NSE:BANKNIFTY',
+  'SENSEX': 'BSE:SENSEX',
+  'INDIA VIX': 'NSE:INDIAVIX',
+  'NIFTY IT': 'NSE:CNXIT',
+  'NIFTY FIN': 'NSE:CNXFINANCE',
+  'NIFTY MIDCAP': 'NSE:NIFTY_MIDCAP_100',
+}
+
+const getTradingViewSymbol = (sym) =>
+  TV_SYMBOL_MAP[sym] || `NSE:${sym.replace(/\s+/g, '')}`
+
 const WATCHLIST = [
   'RELIANCE', 'TCS', 'HDFCBANK', 'INFY', 'ICICIBANK',
   'HINDUNILVR', 'SBIN', 'BAJFINANCE', 'BHARTIARTL',
   'KOTAKBANK', 'WIPRO', 'LT', 'ITC', 'TATAMOTORS', 'AXISBANK',
 ]
 
-/* ── Mini Sparkline SVG ── */
+/* ── Mini Sparkline SVG (strictly real intraday OHLC points) ── */
 function MiniSparkline({ data, width = 80, height = 28, color = '#22c55e' }) {
   if (!data || data.length < 2) return null
   const min = Math.min(...data)
@@ -60,27 +68,6 @@ function MiniSparkline({ data, width = 80, height = 28, color = '#22c55e' }) {
       <polyline points={`0,${height} ${points} ${width},${height}`} fill={`${color}15`} stroke="none" />
     </svg>
   )
-}
-
-/* ── Animated Counter ── */
-function AnimatedCounter({ value, prefix = '', suffix = '', className = '' }) {
-  const ref = useRef(null)
-  const prevVal = useRef(value)
-  useEffect(() => {
-    if (!ref.current || value === prevVal.current) return
-    const diff = value - prevVal.current
-    prevVal.current = value
-    const obj = { val: value - diff }
-    gsap.to(obj, {
-      val: value, duration: 0.8, ease: 'power2.out',
-      onUpdate: () => {
-        if (ref.current) {
-          ref.current.textContent = prefix + fmt0(obj.val) + suffix
-        }
-      },
-    })
-  }, [value])
-  return <span ref={ref} className={className}>{prefix}{fmt0(value)}{suffix}</span>
 }
 
 /* ── GSAP Hooks ── */
@@ -119,26 +106,6 @@ function usePriceFlash(value, up) {
   return ref
 }
 
-/* ── Animated Number Counter ── */
-function AnimatedNumber({ value, prefix = '', suffix = '', className = '' }) {
-  const ref = useRef(null)
-  const prev = useRef(value)
-  useEffect(() => {
-    if (!ref.current) return
-    const diff = value - prev.current
-    if (Math.abs(diff) < 0.01) return
-    prev.current = value
-    const obj = { val: prev.current - diff }
-    gsap.to(obj, {
-      val: value, duration: 0.8, ease: 'power2.out',
-      onUpdate: () => {
-        if (ref.current) ref.current.textContent = prefix + fmt0(obj.val) + suffix
-      },
-    })
-  }, [value])
-  return <span ref={ref} className={className}>{prefix}{fmt0(value)}{suffix}</span>
-}
-
 /* ── Ticker Bar ── */
 function TickerBar({ indices, lastUpdated, loading, refresh }) {
   const ref = useRef(null)
@@ -174,7 +141,7 @@ function TickerBar({ indices, lastUpdated, loading, refresh }) {
           LIVE
         </span>
         <span className={styles.tickerTime}><Clock size={11} /> {fmtTime(lastUpdated)}</span>
-        <button className={styles.refreshBtn} onClick={refresh} disabled={loading}>
+        <button className={styles.refreshBtn} onClick={refresh} disabled={loading} title="Refresh live data">
           <RefreshCw size={12} className={loading ? styles.spinning : ''} />
         </button>
       </div>
@@ -182,23 +149,19 @@ function TickerBar({ indices, lastUpdated, loading, refresh }) {
   )
 }
 
-/* ── Index Card with Sparkline ── */
+/* ── Index Card with Real Intraday Sparkline ── */
 function IndexCard({ label, data, onClick, isSelected, delay = 0, color = '#2962ff' }) {
   const ref = useRef(null)
   const up = (data?.changePct ?? 0) >= 0
   const sparkColor = up ? '#22c55e' : '#ef4444'
 
-  // Generate fake sparkline data from price for visual effect
+  // Build sparkline strictly from real intraday OHLC quote points (no Math.random)
   const sparkData = useMemo(() => {
     if (!data?.price) return null
-    const base = data.price
-    const pts = []
-    for (let i = 0; i < 20; i++) {
-      pts.push(base + (Math.sin(i * 0.5) * base * 0.005) + (Math.random() - 0.5) * base * 0.002)
-    }
-    pts.push(data.price)
-    return pts
-  }, [data?.price])
+    const raw = [data.prevClose, data.open, up ? data.low : data.high, up ? data.high : data.low, data.price]
+    const pts = raw.filter((v) => typeof v === 'number' && Number.isFinite(v) && v > 0)
+    return pts.length >= 2 ? pts : null
+  }, [data?.prevClose, data?.open, data?.low, data?.high, data?.price, up])
 
   useEffect(() => {
     if (!ref.current) return
@@ -225,7 +188,7 @@ function IndexCard({ label, data, onClick, isSelected, delay = 0, color = '#2962
       </div>
       <div className={styles.icBody}>
         <div ref={priceRef} className={styles.icPrice}>
-          {data ? `₹${fmt2(data.price)}` : '—'}
+          {data ? (label === 'INDIA VIX' ? fmt2(data.price) : `₹${fmt2(data.price)}`) : '—'}
         </div>
         {sparkData && <MiniSparkline data={sparkData} color={sparkColor} width={90} height={32} />}
       </div>
@@ -254,7 +217,7 @@ function StockRow({ sym, quote, isSelected, onSelect }) {
       onKeyDown={(e) => e.key === 'Enter' && onSelect(sym)}
     >
       <div className={styles.srSym}>
-        <CompanyLogo symbol={sym} name={name} size={28} borderRadius={6} style={{marginRight:8,flexShrink:0}} />
+        <CompanyLogo symbol={sym} name={name} size={28} borderRadius={6} style={{ marginRight: 8, flexShrink: 0 }} />
         <span className={styles.srName}>{name}</span>
         <span className={styles.srCode}>{sym}</span>
       </div>
@@ -279,6 +242,9 @@ function StockRow({ sym, quote, isSelected, onSelect }) {
             <span><b>{fmtVol(quote.volume)}</b></span>
           </>
         ) : '—'}
+      </div>
+      <div className={styles.srPrice}>
+        {quote?.prevClose ? `₹${fmt2(quote.prevClose)}` : '—'}
       </div>
     </div>
   )
@@ -341,21 +307,72 @@ export default function DashboardPage() {
     const ctx = gsap.context(() => {
       gsap.fromTo('.portfolio-stat',
         { opacity: 0, y: 16 },
-        { opacity: 1, y: 0, duration: 0.45, stagger: 0.06, ease: 'power2.out',
-          scrollTrigger: { trigger: portfolioRef.current, start: 'top 90%', once: true } }
+        {
+          opacity: 1, y: 0, duration: 0.45, stagger: 0.06, ease: 'power2.out',
+          scrollTrigger: { trigger: portfolioRef.current, start: 'top 90%', once: true },
+        }
       )
     }, portfolioRef)
     return () => ctx.revert()
   }, [])
 
-  const totalPnl = trades.reduce((a, t) => a + (t.pnl || 0), 0)
-  const completedTrades = trades.filter((t) => t.status === 'COMPLETE').length
-  const investedAmount = trades.reduce((a, t) => a + ((t.quantity || 0) * (t.price || 0)), 0)
-  const currentValue = trades.reduce((a, t) => a + ((t.quantity || 0) * (t.executedPrice || t.price || 0)), 0)
-  const availableBalance = 500000
-  const totalPortfolioValue = availableBalance + currentValue
-  const overallReturn = totalPortfolioValue - (availableBalance + investedAmount)
-  const returnPercentage = investedAmount > 0 ? (overallReturn / investedAmount) * 100 : 0
+  // Compute real portfolio metrics from user's COMPLETE trades + live market prices
+  const portfolioMetrics = useMemo(() => {
+    const completed = [...trades]
+      .filter((t) => t.status === 'COMPLETE')
+      .sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0))
+
+    const holdings = {}
+    let realizedPnl = 0
+
+    for (const t of completed) {
+      const sym = t.symbol
+      const qty = Number(t.executedQuantity || t.quantity || 0)
+      const px = Number(t.executedPrice || t.price || 0)
+      if (!holdings[sym]) holdings[sym] = { qty: 0, cost: 0, lastPrice: px }
+      holdings[sym].lastPrice = px
+
+      if (t.side === 'BUY') {
+        holdings[sym].qty += qty
+        holdings[sym].cost += qty * px
+      } else if (t.side === 'SELL') {
+        realizedPnl += Number(t.pnl || 0)
+        if (holdings[sym].qty > 0) {
+          const avg = holdings[sym].cost / holdings[sym].qty
+          const sold = Math.min(qty, holdings[sym].qty)
+          holdings[sym].qty -= sold
+          holdings[sym].cost -= sold * avg
+        }
+      }
+    }
+
+    let investedAmount = 0
+    let currentValue = 0
+    let openPositions = 0
+
+    Object.entries(holdings).forEach(([sym, h]) => {
+      if (h.qty > 0) {
+        openPositions += 1
+        const ltp = stocks[sym]?.price || h.lastPrice || 0
+        investedAmount += h.cost
+        currentValue += h.qty * ltp
+      }
+    })
+
+    const unrealizedPnl = currentValue - investedAmount
+    const overallReturn = unrealizedPnl + realizedPnl
+    const returnPercentage = investedAmount > 0 ? (overallReturn / investedAmount) * 100 : 0
+
+    return {
+      investedAmount,
+      currentValue,
+      realizedPnl,
+      overallReturn,
+      returnPercentage,
+      openPositions,
+      perTradeLimit: Number(user?.perTradeLimit ?? 100000),
+    }
+  }, [trades, stocks, user?.perTradeLimit])
 
   const nifty = indices['NIFTY 50']
   const bank = indices['NIFTY BANK']
@@ -398,7 +415,7 @@ export default function DashboardPage() {
         </button>
       </div>
 
-      {/* ── Stats Cards with Sparklines ── */}
+      {/* ── Stats Cards with Real Sparklines ── */}
       <div className={styles.statsRow}>
         {[
           { label: 'NIFTY 50', data: nifty, icon: TrendingUp, color: '#2962ff', sym: 'NIFTY 50' },
@@ -418,14 +435,14 @@ export default function DashboardPage() {
         ))}
       </div>
 
-      {/* ── Portfolio Overview ── */}
+      {/* ── Portfolio Overview (Live Valued from Real Trades) ── */}
       <div className={styles.portfolioCard} ref={portfolioRef}>
         <div className={styles.portfolioHeader}>
           <div className={styles.portfolioHeaderLeft}>
             <Wallet size={18} style={{ color: '#e87722' }} />
             <div>
               <h2 className={styles.portfolioTitle}>Portfolio Overview</h2>
-              <p className={styles.portfolioSub}>Your investment performance at a glance</p>
+              <p className={styles.portfolioSub}>Live valuation from your executed orders</p>
             </div>
           </div>
           <button className={styles.viewAll} onClick={() => navigate('/dashboard/portfolio')}>
@@ -434,12 +451,24 @@ export default function DashboardPage() {
         </div>
         <div className={styles.portfolioGrid}>
           {[
-            { label: 'Total Value', value: `₹${fmt0(totalPortfolioValue)}`, accent: false, icon: Wallet },
-            { label: 'Available', value: `₹${fmt0(availableBalance)}`, accent: false, icon: Landmark },
-            { label: 'Invested', value: `₹${fmt0(investedAmount)}`, accent: false, icon: BarChart2 },
-            { label: 'Current', value: `₹${fmt0(currentValue)}`, accent: false, icon: Activity },
-            { label: 'Overall Return', value: `${overallReturn >= 0 ? '+' : ''}₹${fmt0(Math.abs(overallReturn))}`, accent: true, up: overallReturn >= 0, icon: overallReturn >= 0 ? TrendingUp : TrendingDown },
-            { label: 'Return %', value: `${returnPercentage >= 0 ? '+' : ''}${returnPercentage.toFixed(2)}%`, accent: true, up: returnPercentage >= 0, icon: Target },
+            { label: 'Current Value', value: `₹${fmt0(portfolioMetrics.currentValue)}`, accent: false, icon: Wallet },
+            { label: 'Invested', value: `₹${fmt0(portfolioMetrics.investedAmount)}`, accent: false, icon: BarChart2 },
+            { label: 'Per-Trade Limit', value: `₹${fmt0(portfolioMetrics.perTradeLimit)}`, accent: false, icon: Landmark },
+            { label: 'Open Positions', value: `${portfolioMetrics.openPositions}`, accent: false, icon: Activity },
+            {
+              label: 'Overall Return',
+              value: `${portfolioMetrics.overallReturn >= 0 ? '+' : '-'}₹${fmt0(Math.abs(portfolioMetrics.overallReturn))}`,
+              accent: true,
+              up: portfolioMetrics.overallReturn >= 0,
+              icon: portfolioMetrics.overallReturn >= 0 ? TrendingUp : TrendingDown,
+            },
+            {
+              label: 'Return %',
+              value: `${portfolioMetrics.returnPercentage >= 0 ? '+' : ''}${portfolioMetrics.returnPercentage.toFixed(2)}%`,
+              accent: true,
+              up: portfolioMetrics.returnPercentage >= 0,
+              icon: Target,
+            },
           ].map((item) => (
             <div key={item.label} className={`${styles.portfolioItem} portfolio-stat`}>
               <div className={styles.piHeader}>
@@ -465,8 +494,8 @@ export default function DashboardPage() {
             ? <div className={styles.moverEmpty}>{loading ? 'Loading…' : 'No data'}</div>
             : gainers.slice(0, 5).map((g) => (
               <div key={g.symbol} className={styles.moverRow} onClick={() => setSelectedSym(g.symbol)}>
-                <div style={{display:'flex',alignItems:'center',gap:8}}>
-                  <CompanyLogo symbol={g.symbol} name={SYMBOL_LABELS[g.symbol]||g.symbol} size={22} borderRadius={4} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <CompanyLogo symbol={g.symbol} name={SYMBOL_LABELS[g.symbol] || g.symbol} size={22} borderRadius={4} />
                   <span className={styles.moverSym}>{SYMBOL_LABELS[g.symbol] || g.symbol}</span>
                 </div>
                 <span className={styles.moverUp}>+{(g.changePct ?? 0).toFixed(2)}%</span>
@@ -483,8 +512,8 @@ export default function DashboardPage() {
             ? <div className={styles.moverEmpty}>{loading ? 'Loading…' : 'No data'}</div>
             : losers.slice(0, 5).map((l) => (
               <div key={l.symbol} className={styles.moverRow} onClick={() => setSelectedSym(l.symbol)}>
-                <div style={{display:'flex',alignItems:'center',gap:8}}>
-                  <CompanyLogo symbol={l.symbol} name={SYMBOL_LABELS[l.symbol]||l.symbol} size={22} borderRadius={4} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <CompanyLogo symbol={l.symbol} name={SYMBOL_LABELS[l.symbol] || l.symbol} size={22} borderRadius={4} />
                   <span className={styles.moverSym}>{SYMBOL_LABELS[l.symbol] || l.symbol}</span>
                 </div>
                 <span className={styles.moverDown}>{(l.changePct ?? 0).toFixed(2)}%</span>
@@ -496,14 +525,14 @@ export default function DashboardPage() {
         {/* TradingView Chart + Quote Detail */}
         <div className={styles.quoteDetail} data-animate>
           <div className={styles.qdHeader}>
-            <div style={{display:'flex',alignItems:'center',gap:10}}>
-              <CompanyLogo symbol={selectedSym} name={SYMBOL_LABELS[selectedSym]||selectedSym} size={32} borderRadius={8} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <CompanyLogo symbol={selectedSym} name={SYMBOL_LABELS[selectedSym] || selectedSym} size={32} borderRadius={8} />
               <div>
                 <div className={styles.qdSym}>{SYMBOL_LABELS[selectedSym] || selectedSym}</div>
                 {selQuote && (
-                  <div className={`${styles.qdPrice} ${selUp ? styles.qdUp : styles.qdDown}`} style={{fontSize:16,marginBottom:0}}>
+                  <div className={`${styles.qdPrice} ${selUp ? styles.qdUp : styles.qdDown}`} style={{ fontSize: 16, marginBottom: 0 }}>
                     ₹{fmt2(selQuote.price)}
-                    <span style={{fontSize:11}}>{selUp ? '▲' : '▼'} {Math.abs(selQuote.changePct ?? 0).toFixed(2)}%</span>
+                    <span style={{ fontSize: 11 }}>{selUp ? '▲' : '▼'} {Math.abs(selQuote.changePct ?? 0).toFixed(2)}%</span>
                   </div>
                 )}
               </div>
@@ -511,12 +540,12 @@ export default function DashboardPage() {
             <Target size={14} style={{ color: '#e87722' }} />
           </div>
           <TradingViewWidget
-            symbol={`NSE:${selectedSym.replace(' ', '')}`}
+            symbol={getTradingViewSymbol(selectedSym)}
             height={240}
             theme="light"
           />
           {selQuote && (
-            <div className={styles.qdGrid} style={{padding: '12px 18px'}}>
+            <div className={styles.qdGrid} style={{ padding: '12px 18px' }}>
               {[
                 { label: 'Open', value: `₹${fmt2(selQuote.open)}` },
                 { label: 'High', value: `₹${fmt2(selQuote.high)}`, color: '#22c55e' },
@@ -554,12 +583,12 @@ export default function DashboardPage() {
         <div className={styles.stocksHeader} data-animate>
           <div>
             <h2 className={styles.stocksTitle}>Live Market Watch</h2>
-            <p className={styles.stocksSub}>NSE India live prices · Refreshed every 6 seconds</p>
+            <p className={styles.stocksSub}>NSE India live prices · Auto-refreshed</p>
           </div>
           <div className={styles.stocksRight}>
             {loading && <RefreshCw size={14} className={styles.spinning} />}
             <span className={styles.watchUpdate}>{fmtTime(lastUpdated)}</span>
-            <button className={styles.refreshBtn} onClick={refresh} disabled={loading}>
+            <button className={styles.refreshBtn} onClick={refresh} disabled={loading} title="Refresh quotes">
               <RefreshCw size={12} className={loading ? styles.spinning : ''} />
             </button>
           </div>
@@ -620,7 +649,7 @@ export default function DashboardPage() {
           <div className={styles.tradesTable}>
             <div className={styles.tableHeader}>
               <span>Symbol</span><span>Type</span><span>Qty</span>
-              <span>Price</span><span>Status</span><span>P&L</span>
+              <span>Price</span><span>Status</span><span>P&amp;L</span>
             </div>
             {trades.slice(0, 8).map((t) => (
               <div key={t.id} className={styles.tableRow} data-animate>
@@ -636,8 +665,8 @@ export default function DashboardPage() {
                 <div>
                   <span className={`${styles.badge} ${styles[`badge${t.status}`] || styles.badgeDefault}`}>{t.status}</span>
                 </div>
-                <div className={t.pnl >= 0 ? styles.pnlUp : styles.pnlDown}>
-                  {t.pnl >= 0 ? '+' : ''}₹{(t.pnl || 0).toLocaleString('en-IN')}
+                <div className={(t.pnl || 0) >= 0 ? styles.pnlUp : styles.pnlDown}>
+                  {(t.pnl || 0) >= 0 ? '+' : '-'}₹{Math.abs(t.pnl || 0).toLocaleString('en-IN')}
                 </div>
               </div>
             ))}

@@ -1,9 +1,9 @@
 import { useSelector, useDispatch } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
 import { useEffect, useRef, useCallback } from 'react'
-import { loginUser, logoutUser, registerUser } from '../store/slices/authSlice'
-import { placeTrade, fetchTrades, fetchPositions } from '../store/slices/tradeSlice'
-import { setOrderPanel, setKillSwitchModal } from '../store/slices/uiSlice'
+import { loginUser, logoutUser, registerUser, setUser } from '../store/slices/authSlice'
+import { placeTrade, cancelTrade, fetchTrades, fetchPositions } from '../store/slices/tradeSlice'
+import { setKillSwitchModal } from '../store/slices/uiSlice'
 import { loadIndices, loadNifty50, loadGainers, loadLosers } from '../store/slices/marketSlice'
 import { userAPI } from '../services/api'
 import toast from 'react-hot-toast'
@@ -35,34 +35,37 @@ export function useAuth() {
 // ---- useTrades ----
 export function useTrades() {
   const dispatch = useDispatch()
-  const { user } = useSelector((state) => state.auth)
   const { list, positions, loading, placing } = useSelector((state) => state.trades)
 
-  const loadTrades = () => {
-    dispatch(fetchTrades())
-  }
+  const loadTrades = useCallback(() => {
+    return dispatch(fetchTrades())
+  }, [dispatch])
 
-  const loadPositions = () => {
-    dispatch(fetchPositions())
-  }
+  const loadPositions = useCallback(() => {
+    return dispatch(fetchPositions())
+  }, [dispatch])
 
-  const place = (trade) => {
-    dispatch(placeTrade(trade))
-  }
+  const place = useCallback((trade) => {
+    return dispatch(placeTrade(trade)).unwrap()
+  }, [dispatch])
 
-  return { trades: list, positions, loading, placing, loadTrades, loadPositions, place }
+  const cancel = useCallback((tradeId) => {
+    return dispatch(cancelTrade(tradeId)).unwrap()
+  }, [dispatch])
+
+  return { trades: list, positions, loading, placing, loadTrades, loadPositions, place, cancel }
 }
 
 // ---- useKillSwitch ----
 export function useKillSwitch() {
   const dispatch = useDispatch()
-  const { user } = useSelector((state) => state.auth)
   const { killSwitchModal } = useSelector((state) => state.ui)
 
   const activate = async () => {
     try {
-      await userAPI.toggleKillSwitch(true)
-      toast.error('🛑 Kill Switch ACTIVATED — All trading halted', { duration: 5000 })
+      const res = await userAPI.toggleKillSwitch(true)
+      if (res.data?.data) dispatch(setUser(res.data.data))
+      toast.error('Kill Switch ACTIVATED — All trading halted', { duration: 5000 })
       dispatch(setKillSwitchModal(false))
     } catch (e) {
       toast.error('Failed to activate kill switch')
@@ -71,8 +74,9 @@ export function useKillSwitch() {
 
   const deactivate = async () => {
     try {
-      await userAPI.toggleKillSwitch(false)
-      toast.success('Kill switch deactivated')
+      const res = await userAPI.toggleKillSwitch(false)
+      if (res.data?.data) dispatch(setUser(res.data.data))
+      toast.success('Kill switch deactivated — Trading re-enabled')
     } catch (e) {
       toast.error('Failed to deactivate kill switch')
     }
@@ -92,60 +96,59 @@ export function useAutoLogout() {
   const dispatch = useDispatch()
   const { user } = useSelector((state) => state.auth)
   const navigate = useNavigate()
+  const timerRef = useRef(null)
 
-  const setupAutoLogout = () => {
+  const setupAutoLogout = useCallback(() => {
     const minutes = user?.autoLogoutTime || 30
-    const timer = setTimeout(() => {
-      dispatch(logoutUser())
-      navigate('/login')
-      toast('Session expired — logged out automatically', { icon: '🔒' })
-    }, minutes * 60 * 1000)
+    const timeoutMs = minutes * 60 * 1000
 
-    // Reset on activity
-    const reset = () => {
-      clearTimeout(timer)
-      setupAutoLogout()
+    const resetTimer = () => {
+      if (timerRef.current) clearTimeout(timerRef.current)
+      timerRef.current = setTimeout(() => {
+        dispatch(logoutUser())
+        navigate('/login')
+        toast('Session expired — logged out automatically', { icon: '🔒' })
+      }, timeoutMs)
     }
-    window.addEventListener('mousemove', reset, { once: true })
-    window.addEventListener('keypress', reset, { once: true })
 
-    return () => clearTimeout(timer)
-  }
+    resetTimer()
+    const events = ['mousemove', 'keydown', 'click', 'scroll']
+    events.forEach((evt) => window.addEventListener(evt, resetTimer, { passive: true }))
+
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current)
+      events.forEach((evt) => window.removeEventListener(evt, resetTimer))
+    }
+  }, [dispatch, navigate, user?.autoLogoutTime])
 
   return { setupAutoLogout }
 }
 
 // ---- useMarketData ----
-// Live market data with rate-limit-friendly polling:
-//   - indices refresh every 60 s (backend has its own 6 s cache)
-//   - gainers/losers/mostactive load on mount and manual refresh
-//     (marketData.js caches the shared NIFTY50 batch for 60 s)
-// The previous 6 s poll fired ~100+ Yahoo requests per cycle and got the
-// data source rate-limited (429 Edge: Too Many Requests).
 export function useMarketData({ intervalMs = 60000 } = {}) {
-  const dispatch    = useDispatch()
+  const dispatch = useDispatch()
   const { indices, stocks, gainers, losers, loading, lastUpdated, error } =
     useSelector((s) => s.market)
 
-  const mountedRef  = useRef(false)
-  const timerRef    = useRef(null)
+  const mountedRef = useRef(false)
+  const timerRef   = useRef(null)
 
   const refresh = useCallback(() => {
     dispatch(loadIndices())
     dispatch(loadNifty50())
+    dispatch(loadGainers())
+    dispatch(loadLosers())
   }, [dispatch])
 
   useEffect(() => {
     if (mountedRef.current) return
     mountedRef.current = true
 
-    // Initial load
     dispatch(loadIndices())
     dispatch(loadNifty50())
     dispatch(loadGainers())
     dispatch(loadLosers())
 
-    // Gentle poll — indices only (cheap, cached server-side)
     timerRef.current = setInterval(() => {
       dispatch(loadIndices())
       dispatch(loadNifty50())
@@ -154,9 +157,7 @@ export function useMarketData({ intervalMs = 60000 } = {}) {
     return () => clearInterval(timerRef.current)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Merge indices + stocks into a single quotes map for backward compat
   const quotes = { ...indices, ...stocks }
-
   return { quotes, indices, stocks, gainers, losers, loading, lastUpdated, error, refresh }
 }
 

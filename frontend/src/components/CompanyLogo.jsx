@@ -65,7 +65,7 @@ const DOMAIN = {
   HINDALCO:   'hindalco.com',           SAIL:         'sail.co.in',
   VEDL:       'vedanta.com',            HINDZINC:     'hindustan-zinc.com',
   NMDC:       'nmdc.co.in',            JSWSTEEL:     'jsw.in',
-  JINDALSTEL: 'jsw.in',                TATASTEEL:    'tatasteel.com',
+  JINDALSTEL: 'jsw.in',
   // ── Consumer / FMCG ──
   HINDUNILVR: 'hul.co.in',             GODREJCP:     'godrej.com',
   DABUR:      'dabur.com',             MARICO:       'marico.com',
@@ -74,7 +74,7 @@ const DOMAIN = {
   DMART:      'dmart.in',              TRENT:        'trent.in',
   // ── Auto ──
   BOSCHLTD:   'bosch.co.in',           MOTHERSON:    'motherson.com',
-  EXIDEIND:   'exideindustries.com',    'BAJAJ-AUTO': 'bajajauto.com',
+  EXIDEIND:   'exideindustries.com',
   // ── Others ──
   SIEMENS:    'siemens.co.in',          ABB:          'abb.com',
   CONCOR:     'concorindia.com',        BLUEDART:     'bluedart.com',
