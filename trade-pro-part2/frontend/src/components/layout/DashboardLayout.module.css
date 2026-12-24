@@ -1,0 +1,409 @@
+/* ═══════════════════════════════════════
+   TradePro Layout — MAI Top-Nav Design
+═══════════════════════════════════════ */
+
+.layout {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--surface-page);
+}
+
+/* ── Top Nav ── */
+.topNav {
+  height: 56px;
+  background: var(--nav-bg);
+  border-bottom: 1px solid #2a3a4d;
+  box-shadow: var(--shadow-xs);
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  z-index: 200;
+
+  /* Dark-nav chrome: light text + darker inset surfaces for contrast */
+  --text-primary:  var(--tp-nav-text);
+  --text-secondary: #b8c1d6;
+  --text-tertiary:  #a8b4d1;
+  --text-muted:     #8a94a6;
+  --border:         #2a3a4d;
+  --border-strong:  #3a4a5e;
+  --surface-1:      var(--nav-bg);
+  --surface-2:      #1e2937;
+  --surface-hover:  #243140;
+  /* brighter blues that read on the dark navy */
+  --blue:           #4c9aff;
+  --blue-hover:     #63b3ff;
+  --blue-dim:       rgba(23,105,170,.20);
+}
+
+/* White pop-up menus — vars now set directly on .moreDropdown above */
+.topNavInner {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 20px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+/* Logo */
+.navLogo {
+  display: flex; align-items: center; gap: 9px;
+  text-decoration: none; flex-shrink: 0;
+}
+.navLogoIcon {
+  width: 32px; height: 32px; border-radius: 7px;
+  background: var(--blue);
+  color: #fff; font-size: 14px; font-weight: 800;
+  display: grid; place-items: center;
+  font-style: normal;
+  box-shadow: 0 2px 6px rgba(37,99,235,.25);
+}
+.navLogoText {
+  font-size: 16px; font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -.3px;
+}
+
+/* Search */
+.navSearch {
+  flex: 1; max-width: 240px;
+  display: flex; align-items: center; gap: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0 12px; height: 34px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.navSearch:focus-within {
+  border-color: var(--border-focus);
+  box-shadow: var(--glow-blue);
+  background: var(--surface-1);
+}
+.navSearchIcon { color: var(--text-muted); flex-shrink: 0; }
+.navSearchInput {
+  flex: 1; background: transparent;
+  border: none; outline: none;
+  color: var(--text-primary); font-size: 13px; font-family: var(--font);
+}
+.navSearchInput::placeholder { color: var(--text-muted); }
+.navSearchShortcut {
+  font-size: 10px; font-weight: 600;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: 4px; padding: 1px 5px;
+  flex-shrink: 0;
+}
+
+/* Nav links */
+.navLinks {
+  display: flex; align-items: center; gap: 1px;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+.navLink {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 6px 10px; border-radius: 6px;
+  font-size: 12.5px; font-weight: 500;
+  color: var(--text-tertiary);
+  text-decoration: none; background: transparent;
+  border: none; cursor: pointer;
+  transition: all 0.14s; white-space: nowrap;
+  font-family: var(--font);
+}
+.navLink:hover    { color: var(--text-primary); background: var(--surface-2); }
+.navLinkActive    { color: var(--blue) !important; background: var(--blue-dim) !important; font-weight: 600; }
+
+/* More dropdown */
+.moreWrapper   { position: relative; }
+.moreDropdown {
+  position: fixed;
+  top: 56px;
+  right: 20px;
+  background: #ffffff;
+  border: 1px solid #e0e0e0;
+  border-radius: 12px; padding: 16px;
+  width: 520px;
+  max-width: calc(100vw - 32px);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.18), 0 2px 8px rgba(0,0,0,0.08);
+  z-index: 9999;
+  /* Override nav dark theme vars — dropdown is always white */
+  --text-primary:   #1a1a1e;
+  --text-secondary: #4b5563;
+  --text-tertiary:  #6b7280;
+  --text-muted:     #9ca3af;
+  --border:         #e5e7eb;
+  --surface-1:      #ffffff;
+  --surface-2:      #f9fafb;
+  --surface-hover:  #f3f4f6;
+  --blue:           #2563eb;
+}
+.moreSection   { margin-bottom: 10px; }
+.moreSectionTitle {
+  font-size: 10px; font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase; letter-spacing: .7px;
+  margin-bottom: 8px; padding: 0 2px;
+}
+.moreGrid {
+  display: grid; grid-template-columns: repeat(3,1fr); gap: 4px;
+}
+.moreItem {
+  display: flex; align-items: center; gap: 9px;
+  padding: 9px 10px; border-radius: 7px;
+  background: transparent; border: none;
+  cursor: pointer; transition: background .12s;
+  text-align: left;
+}
+.moreItem:hover { background: var(--surface-2); }
+.moreIcon {
+  width: 30px; height: 30px; border-radius: 6px;
+  display: grid; place-items: center;
+  font-size: 14px; flex-shrink: 0;
+}
+.moreLabel {
+  font-size: 12px; font-weight: 600;
+  color: var(--text-primary); white-space: nowrap;
+}
+.moreBadge {
+  font-size: 9px; font-weight: 700;
+  background: var(--blue); color: #fff;
+  padding: 1px 5px; border-radius: 4px; margin-left: auto;
+}
+.moreDivider {
+  height: 1px; background: var(--border); margin: 8px 0;
+}
+
+/* Right side */
+.navRight {
+  margin-left: auto; display: flex;
+  align-items: center; gap: 8px; flex-shrink: 0;
+}
+.navIconBtn {
+  width: 34px; height: 34px; border-radius: 7px;
+  background: var(--surface-2); border: 1px solid var(--border);
+  color: var(--text-tertiary);
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: all .14s;
+}
+.navIconBtn:hover { background: var(--surface-hover); color: var(--text-primary); }
+
+.killSwitchBtn {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 6px 12px; border-radius: 6px;
+  background: var(--red-dim); border: 1px solid rgba(220,38,38,.2);
+  color: var(--red); font-size: 12px; font-weight: 600;
+  cursor: pointer; transition: all .14s; font-family: var(--font);
+}
+.killSwitchBtn:hover { background: rgba(220,38,38,.14); }
+
+.userChip {
+  display: flex; align-items: center; gap: 7px;
+  padding: 5px 11px 5px 5px;
+  border-radius: 20px; background: var(--surface-2);
+  border: 1px solid var(--border); transition: border-color .14s;
+}
+.userChip:hover { border-color: var(--border-strong); }
+.userAvatar {
+  width: 26px; height: 26px; border-radius: 50%;
+  background: var(--blue); color: #fff;
+  font-size: 11px; font-weight: 700;
+  display: grid; place-items: center; flex-shrink: 0;
+}
+.userName { font-size: 12px; font-weight: 600; color: var(--text-primary); }
+
+.signupBtn {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 7px 14px; border-radius: 7px;
+  background: var(--blue); border: none; color: #fff;
+  font-size: 12px; font-weight: 600; cursor: pointer;
+  transition: all .14s; font-family: var(--font);
+  box-shadow: 0 1px 3px rgba(37,99,235,.2);
+}
+.signupBtn:hover { background: var(--blue-hover); transform: translateY(-1px); }
+
+/* ── Ticker strip ── */
+.tickerWrap {
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  height: 42px; overflow: hidden; flex-shrink: 0;
+}
+.tickerTrack {
+  display: flex; align-items: center; height: 100%;
+  animation: ticker-scroll 65s linear infinite;
+  white-space: nowrap; width: max-content;
+}
+@keyframes ticker-scroll {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-33.333%); }
+}
+.tickerItem {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 0 18px; border-right: 1px solid var(--border);
+  flex-shrink: 0; cursor: default;
+}
+.tickerSym {
+  font-size: 11px; font-weight: 600; color: var(--text-muted);
+}
+.tickerPrice {
+  font-family: var(--font-mono); font-size: 11.5px; font-weight: 700;
+  color: var(--text-primary); font-variant-numeric: tabular-nums;
+}
+.tickerUp  { font-size: 10.5px; font-weight: 700; color: var(--green); }
+.tickerDn  { font-size: 10.5px; font-weight: 700; color: var(--red); }
+
+/* ── Content area ── */
+.content {
+  flex: 1; overflow-y: auto;
+  padding: 24px; background: var(--surface-page);
+}
+
+/* ── Responsive ── */
+@media (max-width: 900px) {
+  .navSearch { display: none; }
+  .navLink { padding: 7px 9px; font-size: 12px; }
+  .killSwitchLabel { display: none; }
+  .logoutLabel { display: none; }
+  .content { padding: 14px; }
+}
+@media (max-width: 600px) {
+  .navLinks { display: none; }
+  .navRight { gap: 5px; }
+  .navLogoText { display: none; }
+  .userName { display: none; }
+  .userChip { padding: 4px; border-radius: 50%; }
+}
+
+/* ── Hamburger button — hidden on desktop ── */
+.hamburger {
+  display: none;
+  align-items: center; justify-content: center;
+  width: 36px; height: 36px; border-radius: 8px;
+  background: var(--surface-2); border: 1px solid var(--border);
+  color: var(--text-tertiary); cursor: pointer;
+  flex-shrink: 0; transition: all .14s;
+}
+.hamburger:hover { background: var(--surface-hover); color: var(--text-primary); }
+
+@media (max-width: 768px) {
+  .hamburger { display: inline-flex; }
+}
+
+/* ── Mobile Drawer overlay ── */
+.drawerOverlay {
+  position: fixed; inset: 0;
+  background: rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(4px);
+  z-index: 400;
+  animation: fadeIn 0.2s ease;
+}
+@keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+
+/* ── Mobile Drawer ── */
+.drawer {
+  position: fixed; top: 0; left: 0; bottom: 0;
+  width: 300px; max-width: 88vw;
+  background: var(--surface-1);
+  border-right: 1px solid var(--border);
+  z-index: 500;
+  display: flex; flex-direction: column;
+  transform: translateX(-100%);
+  transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+  overflow: hidden;
+  box-shadow: 4px 0 32px rgba(0,0,0,0.15);
+}
+.drawerOpen {
+  transform: translateX(0);
+}
+
+/* Drawer header */
+.drawerHeader {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.drawerClose {
+  width: 32px; height: 32px; border-radius: 7px;
+  background: var(--surface-2); border: 1px solid var(--border);
+  color: var(--text-tertiary); cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all .14s;
+}
+.drawerClose:hover { background: var(--surface-hover); color: var(--text-primary); }
+
+/* Drawer user block */
+.drawerUser {
+  display: flex; align-items: center; gap: 12px;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  background: var(--surface-2);
+}
+.drawerUserAvatar {
+  width: 40px; height: 40px; border-radius: 50%;
+  background: var(--blue); color: #fff;
+  font-size: 16px; font-weight: 700;
+  display: grid; place-items: center; flex-shrink: 0;
+}
+.drawerUserName  { font-size: 13px; font-weight: 700; color: var(--text-primary); }
+.drawerUserEmail { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+/* Drawer nav */
+.drawerNav {
+  flex: 1; overflow-y: auto; padding: 8px 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+.drawerSection {
+  padding: 12px 18px 5px;
+  font-size: 10px; font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase; letter-spacing: .7px;
+}
+.drawerNavLink {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; padding: 11px 18px;
+  background: transparent; border: none;
+  color: var(--text-secondary); font-size: 13px; font-weight: 500;
+  cursor: pointer; text-align: left; font-family: var(--font);
+  transition: background .1s, color .1s;
+}
+.drawerNavLink:hover {
+  background: var(--surface-2); color: var(--text-primary);
+}
+.drawerNavIcon {
+  width: 26px; height: 26px; border-radius: 6px;
+  display: grid; place-items: center;
+  font-size: 13px; flex-shrink: 0;
+}
+
+/* Drawer footer */
+.drawerFooter {
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+  display: flex; gap: 8px;
+}
+.drawerKillSwitch {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 10px 0; border-radius: 8px;
+  background: var(--red-dim); border: 1px solid rgba(220,38,38,.2);
+  color: var(--red); font-size: 12px; font-weight: 700;
+  cursor: pointer; font-family: var(--font);
+  transition: all .14s;
+}
+.drawerKillSwitch:hover { background: rgba(220,38,38,.16); }
+.drawerLogout {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 10px 0; border-radius: 8px;
+  background: var(--surface-2); border: 1px solid var(--border);
+  color: var(--text-secondary); font-size: 12px; font-weight: 700;
+  cursor: pointer; font-family: var(--font);
+  transition: all .14s;
+}
+.drawerLogout:hover { background: var(--surface-hover); color: var(--text-primary); }
+
+/* Ticker logo size tweak */
+.tickerItem { gap: 6px; }
