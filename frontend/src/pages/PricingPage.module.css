@@ -1,0 +1,41 @@
+/* PricingPage — MAI Design */
+.page { display:flex; flex-direction:column; gap:24px; }
+.header { text-align:center; padding:8px 0 4px; }
+.title  { font-size:26px; font-weight:700; color:var(--text-primary); letter-spacing:-.4px; margin-bottom:5px; }
+.sub    { font-size:14px; color:var(--text-muted); }
+.chargesGrid { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+.chargeCard { background:var(--surface-1); border:1px solid var(--border); border-radius:var(--radius-lg); padding:28px 24px; display:flex; flex-direction:column; gap:10px; position:relative; overflow:hidden; transition:all .15s; box-shadow:var(--shadow-xs); }
+.chargeCard:hover { box-shadow:var(--shadow-md); transform:translateY(-2px); }
+.chargeHighlight { border-color:var(--blue); border-top:3px solid var(--blue); }
+.popularBadge { position:absolute; top:14px; right:14px; font-size:10px; font-weight:700; padding:2px 8px; border-radius:4px; background:var(--blue-dim); color:var(--blue); text-transform:uppercase; letter-spacing:.05em; }
+.chargeBig  { display:flex; align-items:flex-start; gap:2px; }
+.rupee   { font-size:22px; font-weight:700; color:var(--blue); margin-top:6px; line-height:1; }
+.amount  { font-size:72px; font-weight:800; color:var(--blue); line-height:1; letter-spacing:-.04em; }
+.chargeTitle { font-size:16px; font-weight:700; color:var(--text-primary); margin-top:-6px; }
+.chargeSub   { font-size:11px; color:var(--text-muted); font-weight:600; text-transform:uppercase; letter-spacing:.05em; }
+.chargeDesc  { font-size:13px; color:var(--text-muted); line-height:1.7; }
+.featureList { list-style:none; display:flex; flex-direction:column; gap:7px; margin-top:4px; }
+.featureItem { display:flex; align-items:center; gap:7px; font-size:13px; color:var(--text-secondary); font-weight:500; }
+.check { color:var(--green); flex-shrink:0; }
+.cta { background:linear-gradient(135deg,var(--blue-dim),#f0f4ff); border:1px solid rgba(37,99,235,.2); border-radius:var(--radius-lg); padding:36px 32px; text-align:center; }
+[data-theme="dark"] .cta { background:rgba(37,99,235,.08); }
+.ctaTitle { font-size:20px; font-weight:700; color:var(--text-primary); margin-bottom:6px; }
+.ctaSub   { font-size:13px; color:var(--text-muted); margin-bottom:18px; }
+.ctaBtns  { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+.btnPrimary { display:inline-flex; align-items:center; gap:6px; padding:10px 22px; border-radius:var(--radius-md); background:var(--blue); color:#fff; font-size:13px; font-weight:700; border:none; cursor:pointer; transition:all .15s; }
+.btnPrimary:hover { background:var(--blue-hover); transform:translateY(-1px); }
+.btnSecondary { display:inline-flex; align-items:center; gap:6px; padding:10px 22px; border-radius:var(--radius-md); background:transparent; color:var(--blue); font-size:13px; font-weight:700; border:1px solid var(--blue); cursor:pointer; transition:all .12s; }
+.btnSecondary:hover { background:var(--blue-dim); }
+.taxSection { background:var(--surface-1); border:1px solid var(--border); border-radius:var(--radius-lg); overflow:hidden; }
+.taxTitle { font-size:16px; font-weight:700; color:var(--text-primary); padding:18px 20px 3px; }
+.taxSub   { font-size:12px; color:var(--text-muted); padding:0 20px 14px; border-bottom:1px solid var(--border); }
+.taxTable { display:flex; flex-direction:column; }
+.taxHead  { display:grid; grid-template-columns:1.2fr 2fr 1.5fr 2fr; padding:9px 20px; font-size:10px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:.06em; border-bottom:1px solid var(--border); background:var(--surface-2); }
+.taxRow   { display:grid; grid-template-columns:1.2fr 2fr 1.5fr 2fr; padding:12px 20px; border-bottom:1px solid var(--border); font-size:12px; color:var(--text-secondary); align-items:center; transition:background .1s; }
+.taxRow:last-child { border-bottom:none; }
+.taxRow:hover { background:var(--surface-2); }
+.taxName { font-weight:700; color:var(--text-primary); }
+.taxNote { font-size:11px; color:var(--text-muted); }
+.disclaimer { font-size:11px; color:var(--text-muted); line-height:1.7; padding:12px 14px; background:var(--surface-2); border-radius:var(--radius-md); border:1px solid var(--border); }
+@media (max-width:1024px) { .chargesGrid { grid-template-columns:1fr; } }
+@media (max-width:640px)  { .chargesGrid { grid-template-columns:1fr; } }
