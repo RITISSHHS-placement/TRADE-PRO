@@ -1,0 +1,54 @@
+/* MarketPage — Crypto Exchange Light Theme */
+.page { display:flex; flex-direction:column; gap:0; background: #f8f9fa; }
+.ticker { display:flex; overflow-x:auto; background:var(--surface-1); border:1px solid var(--border); border-radius:var(--radius-md); height:40px; scrollbar-width:none; }
+.ticker::-webkit-scrollbar { display:none; }
+.chip { display:flex; align-items:center; gap:8px; padding:0 16px; border-right:1px solid var(--border); white-space:nowrap; flex-shrink:0; cursor:pointer; transition:background .1s; height:100%; }
+.chip:hover { background:var(--surface-2); }
+.chipSym   { font-size:11px; color:var(--text-muted); font-weight:600; }
+.chipPrice { font-size:12px; font-weight:700; color:var(--text-primary); font-variant-numeric:tabular-nums; }
+.chipUp    { font-size:11px; color:var(--green); font-weight:600; }
+.chipDn    { font-size:11px; color:var(--red);   font-weight:600; }
+.body { display:grid; grid-template-columns:360px 1fr; gap:14px; min-height:580px; }
+.listPanel { display:flex; flex-direction:column; background:var(--surface-1); border:1px solid var(--border); border-radius:var(--radius-lg); overflow:hidden; }
+.tabs { display:flex; border-bottom:1px solid var(--border); }
+.tab { padding:10px 14px; font-size:12px; font-weight:600; color:var(--text-muted); border:none; background:transparent; cursor:pointer; border-bottom:2px solid transparent; transition:all .12s; white-space:nowrap; }
+.tab:hover { color:var(--text-primary); }
+.tabActive { color:var(--blue); border-bottom-color:var(--blue); font-weight:700; }
+.searchRow { display:flex; align-items:center; gap:6px; padding:8px 12px; border-bottom:1px solid var(--border); background:var(--surface-2); }
+.searchIco { color:var(--text-muted); flex-shrink:0; }
+.searchIn  { flex:1; background:transparent; border:none; outline:none; color:var(--text-primary); font-size:12.5px; }
+.searchIn::placeholder { color:var(--text-muted); }
+.thead { display:grid; grid-template-columns:2fr 1.2fr 1fr; padding:7px 12px; font-size:10px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:.05em; border-bottom:1px solid var(--border); background:var(--surface-2); }
+.tbody { flex:1; overflow-y:auto; }
+.row { display:grid; grid-template-columns:2fr 1.2fr 1fr; padding:9px 12px; border-bottom:1px solid var(--border); cursor:pointer; transition:background .1s; align-items:center; }
+.row:last-child { border-bottom:none; }
+.row:hover { background:var(--surface-2); }
+.rowSel { background:var(--blue-dim)!important; border-left:2px solid var(--blue); }
+.rowSym  { display:flex; flex-direction:column; gap:2px; }
+.rowName { font-size:12px; font-weight:600; color:var(--text-primary); }
+.rowCode { font-size:10px; color:var(--text-muted); }
+.rowPrice { font-size:12px; font-weight:700; color:var(--text-primary); font-variant-numeric:tabular-nums; }
+.rowUp  { font-size:11px; color:var(--green); font-weight:600; }
+.rowDn  { font-size:11px; color:var(--red);   font-weight:600; }
+.empty  { display:flex; align-items:center; justify-content:center; gap:8px; padding:32px; color:var(--text-muted); font-size:12px; }
+.detail { display:flex; flex-direction:column; gap:12px; }
+.detailCard { padding:18px; }
+.detailName  { font-size:11px; font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:5px; }
+.detailPrice { font-size:28px; font-weight:700; letter-spacing:-.5px; display:flex; align-items:baseline; gap:10px; margin-bottom:14px; font-variant-numeric:tabular-nums; }
+.detailPrice span { font-size:14px; font-weight:600; }
+.priceUp { color:var(--green); }
+.priceDn { color:var(--red); }
+.detailGrid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.detailItem { display:flex; flex-direction:column; gap:2px; background:var(--surface-2); border-radius:6px; padding:8px 10px; }
+.dk { font-size:10px; color:var(--text-muted); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+.dv { font-size:13px; font-weight:700; color:var(--text-primary); font-variant-numeric:tabular-nums; }
+.summaryRow { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+.summCard { padding:14px; text-align:center; }
+.summHead { display:flex; align-items:center; justify-content:center; gap:5px; font-size:11px; font-weight:600; color:var(--text-muted); margin-bottom:5px; }
+.summVal  { font-size:24px; font-weight:700; letter-spacing:-.4px; }
+@keyframes spin { to { transform:rotate(360deg); } }
+.spinning { animation:spin .7s linear infinite; }
+.refreshBtn { display:flex; align-items:center; gap:5px; padding:7px 14px; border-radius:var(--radius-md); background:var(--surface-2); border:1px solid var(--border); color:var(--text-secondary); font-size:12px; font-weight:600; cursor:pointer; transition:all .12s; }
+.refreshBtn:hover { background:var(--surface-3); color:var(--text-primary); }
+.refreshBtn:disabled { opacity:.4; cursor:default; }
+@media (max-width:1024px) { .body { grid-template-columns:1fr; } }
