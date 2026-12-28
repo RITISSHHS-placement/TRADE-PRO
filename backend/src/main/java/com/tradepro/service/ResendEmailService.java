@@ -14,7 +14,7 @@ import java.time.Duration;
 import java.util.Map;
 
 /**
- * Sends email via Resend API (https://resend.com).
+ * Sends HTML/plain-text email via Resend API (https://resend.com).
  *
  * Free tier: 100 emails/day, no credit card required.
  * Uses Java 11+ built-in HttpClient — zero new Maven dependencies.
@@ -45,12 +45,7 @@ public class ResendEmailService {
     }
 
     /**
-     * Send a plain-text email via Resend.
-     *
-     * @param to      recipient email address
-     * @param subject email subject
-     * @param body    plain-text body
-     * @throws Exception on API failure
+     * Send an email via Resend (auto-detects HTML body vs plain text).
      */
     public void send(String to, String subject, String body) throws Exception {
         if (!isConfigured()) {
@@ -58,11 +53,12 @@ public class ResendEmailService {
             return;
         }
 
+        boolean isHtml = body != null && body.trim().startsWith("<");
         Map<String, Object> payload = Map.of(
                 "from",    fromEmail,
                 "to",      new String[]{ to },
                 "subject", subject,
-                "text",    body
+                isHtml ? "html" : "text", body
         );
 
         String json = objectMapper.writeValueAsString(payload);
@@ -78,9 +74,9 @@ public class ResendEmailService {
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 
         if (response.statusCode() >= 200 && response.statusCode() < 300) {
-            log.info("✅ Resend email delivered → {} (status {})", to, response.statusCode());
+            log.info("Resend email delivered -> {} (status {})", to, response.statusCode());
         } else {
-            log.error("❌ Resend API error {} {}: {}", response.statusCode(), response.body(), to);
+            log.error("Resend API error {} {}: {}", response.statusCode(), response.body(), to);
             throw new RuntimeException("Resend API returned " + response.statusCode() + ": " + response.body());
         }
     }

@@ -14,6 +14,7 @@ import NotificationBell from '../NotificationBell'
 import MarketTicker from '../primitive/MarketTicker'
 import CommandPalette from '../primitive/CommandPalette'
 import { useAutoLogout } from '../../hooks'
+import { SYMBOL_LABELS } from '../../services/marketData'
 import styles from './DashboardLayout.module.css'
 
 /* ── Top nav items — only 5 primary routes, rest live in More ── */
@@ -112,6 +113,44 @@ export default function DashboardLayout() {
   const [moreOpen,    setMoreOpen]    = useState(false)
   const [mobileOpen,  setMobileOpen]  = useState(false)
   const [searchVal,   setSearchVal]   = useState('')
+  const [searchOpen,  setSearchOpen]  = useState(false)
+  const searchRef = useRef(null)
+
+  useEffect(() => {
+    const onOutside = (e) => {
+      if (searchRef.current && !searchRef.current.contains(e.target)) setSearchOpen(false)
+    }
+    document.addEventListener('mousedown', onOutside)
+    return () => document.removeEventListener('mousedown', onOutside)
+  }, [])
+
+  const quickResults = searchVal.trim()
+    ? [
+        ...Object.entries(SYMBOL_LABELS)
+          .filter(([sym, name]) =>
+            sym.toLowerCase().includes(searchVal.trim().toLowerCase()) ||
+            name.toLowerCase().includes(searchVal.trim().toLowerCase())
+          )
+          .slice(0, 6)
+          .map(([sym, name]) => ({ label: name, sub: sym, to: `/dashboard/trade?symbol=${encodeURIComponent(sym)}` })),
+        ...[...NAV_ITEMS, ...MORE_PRODUCTS, ...MORE_TOOLS]
+          .filter((item) => item.label.toLowerCase().includes(searchVal.trim().toLowerCase()))
+          .slice(0, 4)
+          .map((item) => ({ label: item.label, sub: 'Page', to: item.to })),
+      ]
+    : []
+
+  const runSearch = () => {
+    if (quickResults.length > 0) {
+      navigate(quickResults[0].to)
+      setSearchVal('')
+      setSearchOpen(false)
+    } else if (searchVal.trim()) {
+      navigate('/dashboard/trade?symbol=' + encodeURIComponent(searchVal.trim().toUpperCase()))
+      setSearchVal('')
+      setSearchOpen(false)
+    }
+  }
   const drawerRef = useRef(null)
   const { setupAutoLogout } = useAutoLogout()
 
@@ -166,22 +205,61 @@ export default function DashboardLayout() {
           </Link>
 
           {/* Search */}
-          <div className={styles.navSearch}>
-            <Search size={14} className={styles.navSearchIcon} />
+          <div className={styles.navSearch} ref={searchRef} style={{ position: 'relative' }}>
+            <Search
+              size={14}
+              className={styles.navSearchIcon}
+              style={{ cursor: 'pointer' }}
+              onClick={runSearch}
+            />
             <input
               className={styles.navSearchInput}
-              placeholder="Search stocks, ETFs, MFs… (⌘K)"
+              placeholder="Search stocks, ETFs, pages… (⌘K)"
               aria-label="Search"
               value={searchVal}
-              onChange={e => setSearchVal(e.target.value)}
+              onFocus={() => setSearchOpen(true)}
+              onChange={e => { setSearchVal(e.target.value); setSearchOpen(true) }}
               onKeyDown={e => {
-                if (e.key === 'Enter' && searchVal.trim()) {
-                  navigate('/dashboard/screener?q=' + encodeURIComponent(searchVal.trim()))
-                  setSearchVal('')
-                }
+                if (e.key === 'Enter') runSearch()
+                if (e.key === 'Escape') setSearchOpen(false)
               }}
             />
-            <span className={styles.navSearchShortcut}>⌘K</span>
+            <span
+              className={styles.navSearchShortcut}
+              style={{ cursor: 'pointer' }}
+              onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }))}
+            >⌘K</span>
+            {searchOpen && searchVal.trim() && (
+              <div style={{
+                position: 'absolute', top: '100%', left: 0, right: 0, marginTop: 6,
+                background: isDark ? '#161b22' : '#ffffff',
+                border: `1px solid ${isDark ? '#30363d' : '#e8eaed'}`,
+                borderRadius: 10, boxShadow: '0 8px 24px rgba(0,0,0,0.18)',
+                zIndex: 1000, overflow: 'hidden', maxHeight: 320, overflowY: 'auto',
+              }}>
+                {quickResults.length === 0 ? (
+                  <div style={{ padding: '10px 14px', fontSize: 12, color: '#9aa0a6' }}>
+                    Press Enter to open {searchVal.trim().toUpperCase()} in Trade
+                  </div>
+                ) : (
+                  quickResults.map((r, i) => (
+                    <button
+                      key={`${r.to}-${i}`}
+                      type="button"
+                      onClick={() => { navigate(r.to); setSearchVal(''); setSearchOpen(false) }}
+                      style={{
+                        width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                        padding: '9px 14px', border: 'none', background: 'transparent', cursor: 'pointer',
+                        color: isDark ? '#f0f6fc' : '#1a1a2e', fontSize: 13, textAlign: 'left',
+                      }}
+                    >
+                      <span style={{ fontWeight: 600 }}>{r.label}</span>
+                      <span style={{ fontSize: 11, color: '#9aa0a6' }}>{r.sub}</span>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
           </div>
 
           {/* Nav links — desktop */}

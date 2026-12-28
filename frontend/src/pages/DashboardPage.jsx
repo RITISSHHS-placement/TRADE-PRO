@@ -277,6 +277,7 @@ export default function DashboardPage() {
   const navigate = useNavigate()
   const dispatch = useDispatch()
   const { user } = useSelector((s) => s.auth)
+  const { theme } = useSelector((s) => s.ui)
   const { trades, loading: tradesLoading, loadTrades } = useTrades()
   const { indices, stocks, gainers, losers, loading, lastUpdated, error, refresh } = useMarketData()
 
@@ -542,7 +543,7 @@ export default function DashboardPage() {
           <TradingViewWidget
             symbol={getTradingViewSymbol(selectedSym)}
             height={240}
-            theme="light"
+            theme={theme === "dark" ? "dark" : "light"}
           />
           {selQuote && (
             <div className={styles.qdGrid} style={{ padding: '12px 18px' }}>

@@ -154,7 +154,13 @@
 
 /* ── Dark theme (MAI restrained) ── */
 [data-theme="dark"] {
-  --surface-page:   #ffffff;
+  color-scheme: dark;
+  --surface-page:   #0d1117;
+  --white:          #161b22;
+  --surface:        #161b22;
+  --card:           #161b22;
+  --text:           #f0f6fc;
+  --track:          #2a2f3a;
   --surface-1:      #121212;
   --surface-2:      #1a1a1a;
   --surface-3:      #1f1f1f;
@@ -395,3 +401,42 @@ img { max-width: 100%; display: block; }
     transform 600ms var(--ease-enter);
 }
 .tp-reveal.in-view { opacity: 1; transform: translateY(0); }
+
+
+/* ── Global Dark Mode Surface Overrides ── */
+[data-theme="dark"],
+[data-theme="dark"] body,
+[data-theme="dark"] #root {
+  background-color: #0d1117 !important;
+  color: #f0f6fc !important;
+}
+[data-theme="dark"] header {
+  background-color: #161b22 !important;
+  border-color: #2a2f3a !important;
+  color: #f0f6fc !important;
+}
+[data-theme="dark"] main,
+[data-theme="dark"] aside {
+  background-color: #0d1117;
+  color: #f0f6fc;
+}
+[data-theme="dark"] input,
+[data-theme="dark"] select,
+[data-theme="dark"] textarea {
+  background-color: #0d1117;
+  color: #f0f6fc;
+  border-color: #30363d;
+}
+[data-theme="dark"] table {
+  color: #f0f6fc;
+}
+[data-theme="dark"] thead th {
+  color: #9aa0a6;
+  border-color: #2a2f3a;
+}
+[data-theme="dark"] tbody tr {
+  border-color: #21262d;
+}
+[data-theme="dark"] tbody tr:hover {
+  background-color: #1c2128;
+}
