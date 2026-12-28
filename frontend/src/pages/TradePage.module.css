@@ -1,0 +1,583 @@
+/* ═══════════════════════════════════════════════════════════════
+   TradePage — Crypto Exchange Terminal Layout
+   3-column: Pairs | Chart+Order | Order Book
+═══════════════════════════════════════════════════════════════ */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-height: calc(100vh - 100px);
+  background: var(--bg, #f8f9fa);
+}
+
+/* ── 3-Column Exchange Grid ── */
+.exchangeGrid {
+  display: grid;
+  grid-template-columns: 240px 1fr 320px;
+  gap: 0;
+  min-height: 600px;
+}
+
+/* ═══ Column 1: Pairs Sidebar ═══ */
+.pairsSidebar {
+  background: var(--surface, #ffffff);
+  border-right: 1px solid var(--border, #e8eaed);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.pairsSearch {
+  position: relative;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border, #e8eaed);
+}
+.pairsSearchIcon {
+  position: absolute;
+  left: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted, #9aa0a6);
+}
+.pairsSearchInput {
+  width: 100%;
+  padding: 8px 10px 8px 30px;
+  background: var(--bg-alt, #f6f8fa);
+  border: 1px solid var(--border, #e8eaed);
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--text, #1a1a2e);
+  outline: none;
+}
+.pairsSearchInput::placeholder { color: var(--text-muted, #9aa0a6); }
+.pairsSearchInput:focus { border-color: var(--blue, #1a73e8); }
+
+/* Pair Tabs */
+.pairTabs {
+  display: flex;
+  gap: 0;
+  border-bottom: 1px solid var(--border, #e8eaed);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.pairTabs::-webkit-scrollbar { display: none; }
+.pairTab {
+  padding: 8px 12px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted, #9aa0a6);
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.12s;
+}
+.pairTab:hover { color: var(--text, #1a1a2e); }
+.pairTabActive {
+  padding: 8px 12px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--blue, #1a73e8);
+  background: none;
+  border: none;
+  border-bottom: 2px solid var(--blue, #1a73e8);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* Pairs Header */
+.pairsHeader {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 0.8fr;
+  padding: 8px 12px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted, #9aa0a6);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  border-bottom: 1px solid var(--border, #e8eaed);
+  background: var(--bg-alt, #f6f8fa);
+}
+
+/* Pairs List */
+.pairsList {
+  flex: 1;
+  overflow-y: auto;
+}
+.pairRow {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 0.8fr;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-light, #f0f0f0);
+  cursor: pointer;
+  transition: background 0.1s;
+  align-items: center;
+}
+.pairRow:hover { background: var(--bg-alt, #f6f8fa); }
+.pairRowSel { background: var(--blue-dim, rgba(26,115,232,0.08)) !important; border-left: 2px solid var(--blue, #1a73e8); }
+.pairLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pairStar { color: var(--text-muted, #9aa0a6); flex-shrink: 0; }
+.pairName { font-size: 12px; font-weight: 600; color: var(--text, #1a1a2e); }
+.pairEx { font-size: 10px; color: var(--text-muted, #9aa0a6); }
+.pairPrice {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text, #1a1a2e);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.pairChgUp {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--green, #22c55e);
+  text-align: right;
+}
+.pairChgDn {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--red, #ef4444);
+  text-align: right;
+}
+
+/* ═══ Column 2: Chart + Order ═══ */
+.centerColumn {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface, #ffffff);
+  border-right: 1px solid var(--border, #e8eaed);
+}
+
+.chartHeader {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border, #e8eaed);
+}
+.chartTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.chartSym { font-size: 14px; font-weight: 700; color: var(--text, #1a1a2e); }
+.chartExchange { font-size: 12px; color: var(--text-muted, #9aa0a6); }
+.chartMeta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--text-muted, #9aa0a6);
+  font-variant-numeric: tabular-nums;
+}
+.chartChgUp { color: var(--green, #22c55e); font-weight: 600; }
+.chartChgDn { color: var(--red, #ef4444); font-weight: 600; }
+
+.chartArea {
+  flex: 1;
+  min-height: 300px;
+  background: var(--surface, #ffffff);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.chartPlaceholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted, #9aa0a6);
+}
+
+/* Order Type Tabs */
+.orderTypeTabs {
+  display: flex;
+  gap: 0;
+  border-top: 1px solid var(--border, #e8eaed);
+  border-bottom: 1px solid var(--border, #e8eaed);
+  background: var(--bg-alt, #f6f8fa);
+}
+.orderTypeTab {
+  flex: 1;
+  padding: 10px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted, #9aa0a6);
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  transition: all 0.12s;
+}
+.orderTypeTab:hover { color: var(--text, #1a1a2e); }
+.orderTypeActive {
+  flex: 1;
+  padding: 10px 16px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--blue, #1a73e8);
+  background: none;
+  border: none;
+  border-bottom: 2px solid var(--blue, #1a73e8);
+  cursor: pointer;
+}
+
+/* Buy/Sell Grid */
+.buySellGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+}
+.orderFormCard {
+  padding: 16px;
+  border-bottom: 1px solid var(--border, #e8eaed);
+}
+.buySellGrid > :first-child {
+  border-right: 1px solid var(--border, #e8eaed);
+}
+
+.osHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.osLabel {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted, #9aa0a6);
+  text-transform: uppercase;
+  min-width: 50px;
+}
+.osInput {
+  flex: 1;
+  padding: 8px 10px;
+  background: var(--bg-alt, #f6f8fa);
+  border: 1px solid var(--border, #e8eaed);
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text, #1a1a2e);
+  outline: none;
+  font-variant-numeric: tabular-nums;
+}
+.osInput::placeholder { color: var(--text-muted, #9aa0a6); font-weight: 400; }
+.osInput:focus { border-color: var(--blue, #1a73e8); }
+.osUnit {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted, #9aa0a6);
+  min-width: 30px;
+}
+
+.percentBtns {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.percentBtn {
+  flex: 1;
+  padding: 6px 0;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted, #9aa0a6);
+  background: var(--bg-alt, #f6f8fa);
+  border: 1px solid var(--border, #e8eaed);
+  cursor: pointer;
+  transition: all 0.12s;
+}
+.percentBtn:hover { color: var(--text, #1a1a2e); border-color: var(--border-md, #dadce0); }
+
+.osMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 14px;
+}
+.osMetaRow {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-muted, #9aa0a6);
+}
+
+.buyBtn {
+  width: 100%;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--green, #22c55e);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  border: none;
+  cursor: pointer;
+  transition: all 0.15s;
+  letter-spacing: 0.3px;
+}
+.buyBtn:hover { background: var(--green-dark, #065e40); transform: translateY(-1px); }
+
+.sellBtn {
+  width: 100%;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--red, #ef4444);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  border: none;
+  cursor: pointer;
+  transition: all 0.15s;
+  letter-spacing: 0.3px;
+}
+.sellBtn:hover { background: var(--red-dark, #8a2424); transform: translateY(-1px); }
+
+/* ═══ Column 3: Order Book ═══ */
+.orderBookCol {
+  background: var(--surface, #ffffff);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.obHeader {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border, #e8eaed);
+}
+.obTitle { font-size: 14px; font-weight: 700; color: var(--text, #1a1a2e); }
+
+/* Order Book Header */
+.obHeadRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  padding: 8px 16px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted, #9aa0a6);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  border-bottom: 1px solid var(--border, #e8eaed);
+}
+.obPriceLabel { text-align: left; }
+.obAmtLabel { text-align: center; }
+.obTotalLabel { text-align: right; }
+
+/* Asks */
+.obAsks {
+  display: flex;
+  flex-direction: column;
+}
+
+.obBids {
+  display: flex;
+  flex-direction: column;
+}
+
+.obRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  padding: 6px 16px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  position: relative;
+  transition: background 0.1s;
+}
+.obRow:hover { background: var(--bg-alt, #f6f8fa); }
+.obBar {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+  transition: width 0.3s;
+}
+.obAskPrice { color: var(--red, #ef4444); font-weight: 600; z-index: 1; }
+.obBidPrice { color: var(--green, #22c55e); font-weight: 600; z-index: 1; }
+.obAmt { text-align: center; color: var(--text, #1a1a2e); z-index: 1; }
+.obTotal { text-align: right; color: var(--text-muted, #9aa0a6); z-index: 1; }
+
+/* Spread / Last Price */
+.obSpread {
+  padding: 10px 16px;
+  border-top: 1px solid var(--border, #e8eaed);
+  border-bottom: 1px solid var(--border, #e8eaed);
+  background: var(--bg-alt, #f6f8fa);
+}
+.obLastPrice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.obLastVal { font-size: 16px; font-weight: 800; color: var(--text, #1a1a2e); font-variant-numeric: tabular-nums; }
+.obLastUp { font-size: 12px; font-weight: 700; color: var(--green, #22c55e); }
+.obLastDn { font-size: 12px; font-weight: 700; color: var(--red, #ef4444); }
+.obSpreadRow {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-muted, #9aa0a6);
+}
+.obSpreadLabel { font-weight: 600; }
+.obSpreadVal { font-variant-numeric: tabular-nums; }
+
+/* Recent Trades */
+.obRecentHeader {
+  display: flex;
+  gap: 0;
+  border-top: 1px solid var(--border, #e8eaed);
+}
+.obRecentTab {
+  flex: 1;
+  padding: 10px 16px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--blue, #1a73e8);
+  border-bottom: 2px solid var(--blue, #1a73e8);
+  text-align: center;
+}
+.obRecentTabInactive {
+  flex: 1;
+  padding: 10px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted, #9aa0a6);
+  border-bottom: 2px solid transparent;
+  text-align: center;
+}
+
+.obRecentHead {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  padding: 6px 16px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted, #9aa0a6);
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--border, #e8eaed);
+}
+.obRecentHead > span:nth-child(2) { text-align: right; }
+.obRecentHead > span:nth-child(3) { text-align: right; }
+
+.obRecentList { flex: 1; overflow-y: auto; }
+.obRecentRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  padding: 6px 16px;
+  font-size: 11px;
+  border-bottom: 1px solid var(--border-light, #f0f0f0);
+  font-variant-numeric: tabular-nums;
+}
+.obRecentRow:last-child { border-bottom: none; }
+.obRecentTime { color: var(--text-muted, #9aa0a6); }
+.obRecentPriceUp { color: var(--green, #22c55e); text-align: right; font-weight: 600; }
+.obRecentPriceDn { color: var(--red, #ef4444); text-align: right; font-weight: 600; }
+.obRecentAmt { text-align: right; color: var(--text, #1a1a2e); }
+
+/* ═══ Bottom Section ═══ */
+.bottomSection {
+  background: var(--surface, #ffffff);
+  border-top: 1px solid var(--border, #e8eaed);
+}
+.bottomTabs {
+  display: flex;
+  gap: 0;
+  border-bottom: 1px solid var(--border, #e8eaed);
+  background: var(--bg-alt, #f6f8fa);
+}
+.bottomTab {
+  padding: 12px 20px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted, #9aa0a6);
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  transition: all 0.12s;
+}
+.bottomTab:hover { color: var(--text, #1a1a2e); }
+.bottomTabActive {
+  padding: 12px 20px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--blue, #1a73e8);
+  background: none;
+  border: none;
+  border-bottom: 2px solid var(--blue, #1a73e8);
+  cursor: pointer;
+}
+.bottomContent {
+  min-height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted, #9aa0a6);
+  font-size: 13px;
+}
+
+/* ═══ Status Badge ═══ */
+.statusBadge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 20px;
+  display: inline-block;
+}
+
+/* ═══ Success Overlay ═══ */
+.successOverlay {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--border, #e8eaed);
+  border-radius: 8px;
+  padding: 32px 40px;
+  text-align: center;
+  box-shadow: var(--shadow-sm);
+  z-index: 1000;
+}
+.successText {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--green, #22c55e);
+  margin-top: 12px;
+}
+
+/* ═══ Responsive ═══ */
+@media (max-width: 1200px) {
+  .exchangeGrid {
+    grid-template-columns: 200px 1fr 280px;
+  }
+}
+@media (max-width: 1024px) {
+  .exchangeGrid {
+    grid-template-columns: 1fr;
+  }
+  .pairsSidebar {
+    display: none;
+  }
+  .orderBookCol {
+    max-height: 400px;
+  }
+}
+@media (max-width: 768px) {
+  .buySellGrid {
+    grid-template-columns: 1fr;
+  }
+  .buySellGrid > :first-child {
+    border-right: none;
+    border-bottom: 1px solid var(--border, #e8eaed);
+  }
+}
